@@ -320,27 +320,43 @@ $('#chips').addEventListener('click', e => {
   }
 });
 $('#btnMute').onclick = () => { S.muted = !S.muted; save(); render.mesa(); sfx.tap(); syncMusic(); toast(S.muted ? 'SOM DESLIGADO' : 'SOM LIGADO'); };
+const SWITCHES = [
+  { k: 'jokers', t: 'CORINGAS', d: 'carta surpresa às vezes' },
+  { k: 'chaos', t: 'CAOS', d: 'evento doido de vez em quando' },
+  { k: 'music', t: 'MÚSICA', d: 'só a trilha · o ♪ cala tudo' },
+];
 $('#btnMenu').onclick = () => {
   sfx.tap();
+  const sw = () => SWITCHES.map(x => `
+    <button class="sw-row" data-sw="${x.k}" role="switch" aria-checked="${opts()[x.k] !== false}">
+      <span class="sw-t"><b>${x.t}</b><small>${x.d}</small></span>
+      <span class="sw ${opts()[x.k] !== false ? 'on' : ''}"><i></i></span>
+    </button>`).join('');
   openSheet(`
-    <div class="sheet-title">MENU</div>
+    <div class="menu-head"><div class="sheet-title">MENU</div><button class="icon" data-x aria-label="Fechar">✕</button></div>
+    <button class="btn yellow shine menu-big" data-m="fim">★ FIM DA NOITE</button>
     <button class="btn blue small" data-m="roda">EDITAR RODA</button>
-    <button class="btn blue small" data-m="tutorial">COMO JOGAR</button>
-    <button class="btn blue small" data-m="regras">REGRAS</button>
-    <div class="row2"><button class="btn small ${opts().jokers ? 'yellow' : 'blue off'}" data-m="jokers">CORINGAS ${opts().jokers ? 'ON' : 'OFF'}</button><button class="btn small ${opts().chaos ? 'yellow' : 'blue off'}" data-m="chaos">CAOS ${opts().chaos ? 'ON' : 'OFF'}</button></div>
-    <button class="btn small ${opts().music ? 'yellow' : 'blue off'}" data-m="music">MÚSICA ${opts().music ? 'LIGADA' : 'DESLIGADA'}</button>
-    ${needsInstall ? '<button class="btn blue small" data-m="instalar">INSTALAR NO IPHONE</button>' : ''}
-    <button class="btn blue small" data-m="placar">PLACAR</button>
-    <button class="btn yellow small" data-m="retro">FIM DA NOITE · RETROSPECTIVA</button>
-    <button class="btn red small" data-m="novo">NOVO JOGO</button>
-    <button class="btn yellow small" data-m="home">INÍCIO</button>`, box => {
+    <div class="row2"><button class="btn blue small" data-m="tutorial">COMO JOGAR</button><button class="btn blue small" data-m="regras">CARTAS</button></div>
+    <div class="menu-sec">AJUSTES</div>
+    <div class="sw-list">${sw()}</div>
+    ${needsInstall ? '<button class="linkbtn" data-m="instalar">Instalar no iPhone</button>' : ''}
+    <div class="row2 menu-danger"><button class="btn blue small" data-m="home">SAIR PRO INÍCIO</button><button class="btn red small" data-m="novo">NOVO JOGO</button></div>`, box => {
     box.onclick = e => {
-      const m = e.target.closest('[data-m]'); if (!m) return; closeSheet(); sfx.tap();
+      if (e.target.closest('[data-x]')) { sfx.tap(); closeSheet(); return; }
+      const t = e.target.closest('[data-sw]');
+      if (t) {
+        const k = t.dataset.sw; opts()[k] = opts()[k] === false; save(); sfx.tap(); buzz(10);
+        if (k === 'music') syncMusic();
+        const on = opts()[k] !== false;
+        t.setAttribute('aria-checked', on); $('.sw', t).classList.toggle('on', on);
+        return;
+      }
+      const m = e.target.closest('[data-m]'); if (!m) return; sfx.tap();
       const v = m.dataset.m;
-      if (v === 'music') { opts().music = !opts().music; save(); syncMusic(); toast(opts().music ? 'MÚSICA LIGADA' : 'MÚSICA DESLIGADA'); $('#btnMenu').click(); return; }
-      if (v === 'jokers' || v === 'chaos') { opts()[v] = !opts()[v]; save(); toast((v === 'jokers' ? 'CORINGAS ' : 'CAOS ') + (opts()[v] ? 'LIGADO' : 'DESLIGADO')); $('#btnMenu').click(); return; }
-      if (v === 'novo') confirmSheet('NOVO JOGO?', 'Apaga os shots, as regras do 6 e do 8, as putinhas, as conquistas e a retrospectiva. Os nomes da roda e as cartas que vocês editaram ficam. Não dá pra desfazer.', 'COMEÇAR DO ZERO', () => { resetGame(); go('roda'); });
-      else if (v === 'home') confirmSheet('VOLTAR PRO INÍCIO?', 'O jogo fica salvo do jeito que tá. Depois é só tocar em CONTINUAR.', 'VOLTAR', () => { prev = []; go('home', false); });
+      if (v === 'novo') { confirmSheet('NOVO JOGO?', 'Apaga os shots, as regras do 6 e do 8, as putinhas, as conquistas e a retrospectiva. Os nomes da roda e as cartas que vocês editaram ficam. Não dá pra desfazer.', 'COMEÇAR DO ZERO', () => { resetGame(); go('roda'); }); return; }
+      if (v === 'home') { confirmSheet('SAIR PRO INÍCIO?', 'Nada se perde: o jogo fica salvo do jeito que tá. Depois é só tocar em CONTINUAR.', 'SAIR', () => { prev = []; go('home', false); }); return; }
+      closeSheet();
+      if (v === 'fim') { retroEnd = true; go('retro'); }
       else go(v);
     };
   });
@@ -439,7 +455,11 @@ $('#deck').onclick = () => {
   if (chaos) showChaos(CHAOS[rand(CHAOS.length)], cur().id, () => showCard(rank, suit, cur().id));
   else showCard(rank, suit, cur().id);
 };
-function opts() { S.opts = Object.assign({ jokers: true, chaos: true, music: true }, S.opts || {}); return S.opts; }
+function opts() {
+  S.opts = S.opts || {};
+  for (const [k, v] of Object.entries({ jokers: true, chaos: true, music: true })) if (!(k in S.opts)) S.opts[k] = v;
+  return S.opts;
+}
 let turnDouble = false;
 
 function showChaos(ev, drawer, cont) {
@@ -1013,7 +1033,7 @@ function retroData() {
   return out;
 }
 
-let rIdx = 0, rList = [], rTimer = 0;
+let rIdx = 0, rList = [], rTimer = 0, retroEnd = false;
 render.retro = () => {
   rList = retroData(); rIdx = 0;
   $('#rbars').innerHTML = rList.map(() => '<i><b></b></i>').join('');
@@ -1028,10 +1048,11 @@ function rShow() {
     box.innerHTML = `<div class="sk">RANKING FINAL</div>
       <div class="rfinal">${ps.map((p, i) => `<div class="rf ${i === 0 ? 'top' : ''}"><span>${i === 0 ? '♛' : i + 1}</span><b>${esc(dname(p.id))}</b><em>${p.shots}</em></div>`).join('')}</div>
       <button class="btn yellow shine" id="rshare">POSTAR NOS STORIES</button>
-      <button class="btn blue small" id="rdone">FECHAR</button>
+      ${retroEnd ? '<div class="row2"><button class="btn blue small" id="rdone">CONTINUAR JOGANDO</button><button class="btn red small" id="rnew">JOGO NOVO</button></div>' : '<button class="btn blue small" id="rdone">FECHAR</button>'}
       <div class="credit">${CREDIT}</div>`;
     $('#rshare').onclick = shareStory;
-    $('#rdone').onclick = () => { sfx.tap(); back(); };
+    $('#rdone').onclick = () => { sfx.tap(); retroEnd = false; back(); };
+    if ($('#rnew')) $('#rnew').onclick = () => confirmSheet('FECHAR A NOITE?', 'Começa um jogo novo com a mesma roda. Shots, regras, putinhas e conquistas zeram. Posta a retrospectiva antes, se quiser guardar.', 'JOGO NOVO', () => { retroEnd = false; resetGame(); prev = ['home']; go('roda', false); });
     box.classList.add('final');
     sfx.reveal(); burst(innerWidth / 2, innerHeight * .3, 50, 11);
     return;
@@ -1090,7 +1111,7 @@ async function shareStory() {
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 }
-$('#btnRetro').onclick = () => { sfx.tap(); go('retro'); };
+$('#btnRetro').onclick = () => { sfx.tap(); retroEnd = false; go('retro'); };
 
 /* ---------- REGRAS DA CASA (compartilhar) ---------- */
 const b64e = str => { const b = new TextEncoder().encode(str); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
