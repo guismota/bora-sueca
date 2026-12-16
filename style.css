@@ -483,3 +483,41 @@ html.ios-app #app{bottom:auto;height:var(--appH,100vh)}
 
 .ico{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;display:block}
 @media (max-height:700px){.deck{--dw:160px}#rapido .deck{--dw:180px}}
+
+/* ===== ESPAÇAMENTO PADRÃO (8 / 12 / 16 / 24) ===== */
+:root{--s1:8px;--s2:12px;--s3:16px;--s4:24px}
+.screen{padding:calc(var(--st) + 16px) 20px calc(var(--sb) + 24px)}
+.top{margin-bottom:var(--s3)}
+.hint{margin:0 6px var(--s3);line-height:1.45}
+.bottom{padding:var(--s3) 0 0}
+/* início */
+#home .home-cards{margin-top:5vh}
+#home .logo{margin-top:var(--s2)}
+#home .tagline{margin-top:var(--s3)}
+.home-btns{gap:var(--s2);padding-top:var(--s4)}
+.home-btns>.btn{padding:16px 0}
+.home-btns .row2{margin-top:var(--s1)}
+/* mesa */
+.chips{margin-bottom:var(--s2)}
+#mesa .vez{margin-bottom:4px}
+.turn-name{margin-bottom:var(--s4)}
+.drank{margin:var(--s4) 0 var(--s3)}
+.strip-hint{margin-bottom:var(--s1)}
+/* modo rápido */
+#rapido .vez{margin-bottom:var(--s3);font-size:13px}
+#rapido .table{padding-bottom:var(--s4)}
+/* roda */
+.roda-list{gap:var(--s2);padding-bottom:var(--s1)}
+.add-row{margin-top:var(--s3)}
+/* placar e regras */
+.stats{margin-bottom:var(--s3)}
+.rank{gap:var(--s2)}
+.lead{margin-bottom:var(--s1)}
+.regras-list{gap:var(--s2)}
+/* gavetas */
+.sheet-box{gap:var(--s2);padding:20px 20px calc(var(--sb) + 24px)}
+.info-list{display:flex;flex-direction:column;gap:var(--s2)}
+.info-it{background:rgba(7,13,43,.85);border:2px solid #2b3d8a;border-radius:12px;padding:12px 14px}
+.info-it b{display:block;font-family:'Bungee';font-weight:400;font-size:13px;color:var(--yellow);margin-bottom:4px;letter-spacing:.5px}
+.info-it p{font-size:14px;line-height:1.45;opacity:.92}
+.info-it p b{display:inline;font-family:Rubik;font-weight:900;font-size:14px;color:var(--yellow);margin:0}

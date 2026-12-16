@@ -1308,6 +1308,23 @@ $('#qdeck').onclick = () => {
   if (chaos) showChaos(CHAOS[rand(CHAOS.length)], null, () => showQuick(rank, suit), true);
   else showQuick(rank, suit);
 };
+$('#btnQInfo').onclick = () => {
+  sfx.tap();
+  openSheet(`
+    <div class="menu-head"><div class="sheet-title">MODO RÁPIDO</div><button class="icon" data-x aria-label="Fechar">✕</button></div>
+    <div class="info-list">
+      <div class="info-it"><b>COMO JOGA</b><p>Toca no monte, lê a carta em voz alta e passa o celular pro próximo. Não precisa pôr nome de ninguém.</p></div>
+      <div class="info-it"><b>O QUE TEM</b><p>Todas as cartas da Sueca com as regras e a zoeira. <b>Coringas</b> (carta surpresa, ★) e <b>eventos de caos</b> (a cada 4 a 16 cartas) também aparecem.</p></div>
+      <div class="info-it"><b>CRONÔMETRO</b><p>No 5, 6 e 7 dá pra ligar o ⏱. São 5 segundos por pessoa. Travou, bebe.</p></div>
+      <div class="info-it"><b>O QUE NÃO TEM</b><p>Placar, combo, conquistas, putinha guardada e retrospectiva. A galera lembra das regras do 6, 8 e 10 de cabeça.</p></div>
+      <div class="info-it"><b>QUER O JOGO COMPLETO?</b><p>Volta no ◂ e toca em <b>JOGAR</b>. Lá você põe os nomes e o app conta tudo.</p></div>
+    </div>
+    <button class="btn blue small" data-r>VER TODAS AS CARTAS</button>
+    <div class="credit">${CREDIT}</div>`, box => {
+    $('[data-x]', box).onclick = () => { sfx.tap(); closeSheet(); };
+    $('[data-r]', box).onclick = () => { sfx.tap(); closeSheet(); go('regras'); };
+  });
+};
 function showQuick(rank, suit) {
   const C = { ...card(rank) }, L = $('#cardLayer');
   if (C.kind === 'likely') C.text = `Quem aqui é mais provável de <b>${esc(LIKELY[rand(LIKELY.length)])}</b>?`;
