@@ -49,6 +49,9 @@ const CHAOS = [
 const KEY = 'sueca-v1';
 const ICON_M = '<svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.6" r="2.7"/><rect x="7.8" y="8.4" width="8.4" height="7.4" rx="1.9"/><rect x="8.9" y="14" width="2.7" height="8.2" rx="1.1"/><rect x="12.4" y="14" width="2.7" height="8.2" rx="1.1"/></svg>';
 const ICON_F = '<svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.6" r="2.7"/><path d="M10 8.4h4c.8 0 1.4.5 1.6 1.2l2.3 7.6c.2.6-.3 1.2-.9 1.2H7c-.6 0-1.1-.6-.9-1.2l2.3-7.6c.2-.7.8-1.2 1.6-1.2z"/><rect x="9.4" y="17" width="2.2" height="5.2" rx="1"/><rect x="12.4" y="17" width="2.2" height="5.2" rx="1"/></svg>';
+const ICON_UNDO = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5 3.5 9.5l5-5"/><path d="M3.8 9.5H14a6 6 0 0 1 0 12h-3.5"/></svg>';
+const ICON_REDO = '<span class="flipx">' + ICON_UNDO + '</span>';
+const withIcons = h => h.replace(/↶/g, '<span class="ic-in">' + ICON_UNDO + '</span>').replace(/↷/g, '<span class="ic-in">' + ICON_REDO + '</span>');
 const CREDIT = 'feito por @guilherme.smota · beta · não comercializar';
 const fresh = () => ({ players: [], turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, muted: false, hist: [], custom: {} });
 let S;
@@ -195,7 +198,7 @@ $('#btnNew').onclick = () => {
   confirmSheet('NOVO JOGO?', 'Apaga os shots, as regras do 6 e do 8, as putinhas, as conquistas e a retrospectiva. Os nomes da roda e as cartas que vocês editaram ficam. Não dá pra desfazer.', 'COMEÇAR DO ZERO', () => { resetGame(); go('roda'); });
 };
 function resetGame() {
-  undoStack.length = 0;
+  undoStack.length = 0; redoStack.length = 0;
   S.players.forEach(p => p.shots = 0);
   Object.assign(S, { turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, hist: [], stats: null, streak: {}, startedAt: null, dir: 1, chaosIn: 4 + rand(13), ach: {}, dry: {} });
   save();
@@ -317,6 +320,21 @@ $('#chips').addEventListener('click', e => {
     });
   }
 });
+function switchesHTML() {
+  return SWITCHES.map(x => `
+    <button class="sw-row" data-sw="${x.k}" role="switch" aria-checked="${opts()[x.k] !== false}">
+      <span class="sw-t"><b>${x.t}</b><small>${x.d}</small></span>
+      <span class="sw ${opts()[x.k] !== false ? 'on' : ''}"><i></i></span>
+    </button>`).join('');
+}
+function toggleSwitch(e) {
+  const t = e.target.closest('[data-sw]'); if (!t) return false;
+  const k = t.dataset.sw; opts()[k] = opts()[k] === false; save(); sfx.tap(); buzz(10);
+  if (k === 'music') syncMusic();
+  const on = opts()[k] !== false;
+  t.setAttribute('aria-checked', on); $('.sw', t).classList.toggle('on', on);
+  return true;
+}
 const SWITCHES = [
   { k: 'jokers', t: 'CORINGAS', d: 'carta surpresa às vezes' },
   { k: 'chaos', t: 'CAOS', d: 'evento doido de vez em quando' },
@@ -325,11 +343,7 @@ const SWITCHES = [
 ];
 $('#btnMenu').onclick = () => {
   sfx.tap();
-  const sw = () => SWITCHES.map(x => `
-    <button class="sw-row" data-sw="${x.k}" role="switch" aria-checked="${opts()[x.k] !== false}">
-      <span class="sw-t"><b>${x.t}</b><small>${x.d}</small></span>
-      <span class="sw ${opts()[x.k] !== false ? 'on' : ''}"><i></i></span>
-    </button>`).join('');
+  const sw = switchesHTML;
   openSheet(`
     <div class="menu-head"><div class="sheet-title">MENU</div><button class="icon" data-x aria-label="Fechar">✕</button></div>
     <button class="btn yellow shine menu-big" data-m="fim">★ FIM DA NOITE</button>
@@ -341,14 +355,7 @@ $('#btnMenu').onclick = () => {
     <div class="row2 menu-danger"><button class="btn blue small" data-m="home">SAIR PRO INÍCIO</button><button class="btn red small" data-m="novo">NOVO JOGO</button></div>`, box => {
     box.onclick = e => {
       if (e.target.closest('[data-x]')) { sfx.tap(); closeSheet(); return; }
-      const t = e.target.closest('[data-sw]');
-      if (t) {
-        const k = t.dataset.sw; opts()[k] = opts()[k] === false; save(); sfx.tap(); buzz(10);
-        if (k === 'music') syncMusic();
-        const on = opts()[k] !== false;
-        t.setAttribute('aria-checked', on); $('.sw', t).classList.toggle('on', on);
-        return;
-      }
+      if (toggleSwitch(e)) return;
       const m = e.target.closest('[data-m]'); if (!m) return; sfx.tap();
       const v = m.dataset.m;
       if (v === 'novo') { confirmSheet('NOVO JOGO?', 'Apaga os shots, as regras do 6 e do 8, as putinhas, as conquistas e a retrospectiva. Os nomes da roda e as cartas que vocês editaram ficam. Não dá pra desfazer.', 'COMEÇAR DO ZERO', () => { resetGame(); go('roda'); }); return; }
@@ -364,18 +371,20 @@ $('#btnDrank').onclick = () => { sfx.tap(); drinkSheet({ title: 'QUEM BEBEU?', s
 /* ---------- DESFAZER ---------- */
 const undoStack = [];
 const KEEP = ['muted', 'custom', 'opts', 'tutSeen'];
+const redoStack = [];
+function gameState() { const c = JSON.parse(JSON.stringify(S)); KEEP.forEach(k => delete c[k]); return JSON.stringify(c); }
 function snap() {
-  const c = JSON.parse(JSON.stringify(S)); KEEP.forEach(k => delete c[k]);
-  undoStack.push(JSON.stringify(c)); if (undoStack.length > 25) undoStack.shift();
+  undoStack.push(gameState()); if (undoStack.length > 25) undoStack.shift();
+  redoStack.length = 0;
 }
-function rewindFx() {
+function rewindFx(fwd = false) {
   const b = $('#btnUndo'); if (b) { b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin'); }
   const fx = document.createElement('div'); fx.className = 'rewind';
-  fx.innerHTML = '<div class="rw-tag"><i></i><i></i> REWIND</div><div class="rw-lines"></div>';
+  fx.innerHTML = fwd ? '<div class="rw-tag fwd">FORWARD <i></i><i></i></div><div class="rw-lines"></div>' : '<div class="rw-tag"><i></i><i></i> REWIND</div><div class="rw-lines"></div>';
   $('#app').appendChild(fx); setTimeout(() => fx.remove(), 900);
-  const m = $('#mesa'); m.classList.remove('rw'); void m.offsetWidth; m.classList.add('rw');
+  const m = $('#mesa'); m.classList.remove('rw', 'ff'); void m.offsetWidth; m.classList.add(fwd ? 'ff' : 'rw');
   // som de fita voltando
-  if (fxOn()) { noise(.45, .06); tone(900, .45, { type: 'sawtooth', vol: .035, to: 120 }); tone(1400, .3, { type: 'square', vol: .02, at: .05, to: 300 }); }
+  if (fxOn()) { noise(.45, .06); if (fwd) { tone(150, .45, { type: 'sawtooth', vol: .035, to: 1100 }); } else { tone(900, .45, { type: 'sawtooth', vol: .035, to: 120 }); tone(1400, .3, { type: 'square', vol: .02, at: .05, to: 300 }); } }
   buzz([15, 25, 15, 25, 15]);
 }
 function undo() {
@@ -384,6 +393,7 @@ function undo() {
   const before = S.cards, h = (S.hist || [])[0];
   const oldShots = {}; S.players.forEach(p => oldShots[p.id] = p.shots);
   const oldTurn = cur() && cur().id;
+  redoStack.push(gameState());
   S = Object.assign(fresh(), JSON.parse(undoStack.pop()), keep);
   save(); rewindFx();
   setTimeout(() => {
@@ -400,9 +410,37 @@ $('#strip').addEventListener('click', e => {
   const t = chain({ [el.dataset.id]: 1 }).total;
   giveShots(t);
   const extra = Object.keys(t).length - 1;
-  toast(`${dname(el.dataset.id)} +1${extra ? ' (+ putinha)' : ''} · errou? desfaz em cima`);
+  toast(`${dname(el.dataset.id)} +1${extra ? ' (+ putinha)' : ''} · errou? toca no ↶`);
 });
-$('#btnUndo').onclick = () => { sfx.tap(); undo(); };
+function redo() {
+  if (!redoStack.length) { toast('Nada pra refazer'); return; }
+  const keep = {}; KEEP.forEach(k => keep[k] = S[k]);
+  const oldShots = {}; S.players.forEach(p => oldShots[p.id] = p.shots);
+  undoStack.push(gameState());
+  S = Object.assign(fresh(), JSON.parse(redoStack.pop()), keep);
+  save(); rewindFx(true);
+  setTimeout(() => {
+    render.mesa();
+    S.players.forEach(p => { if (oldShots[p.id] !== p.shots) { const el = $(`#strip .pl[data-id="${p.id}"]`); if (el) el.classList.add('flash'); } });
+    toast('↷ Refeito. Voltou o que tinha desfeito');
+  }, 380);
+}
+// toque = desfaz · segurar 0,8s = refazer (com confirmação)
+(() => {
+  const b = $('#btnUndo'); let t = 0, long = false;
+  const cancel = () => { clearTimeout(t); b.classList.remove('holding'); };
+  b.addEventListener('pointerdown', () => {
+    long = false; b.classList.add('holding');
+    t = setTimeout(() => {
+      long = true; b.classList.remove('holding'); buzz(30); sfx.tap();
+      if (!redoStack.length) { toast('Nada pra refazer'); return; }
+      confirmSheet('REFAZER?', 'Volta o que você acabou de desfazer, do jeito que tava antes do ↶.', 'REFAZER', redo);
+    }, 800);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => b.addEventListener(ev, cancel));
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  b.onclick = () => { if (long) { long = false; return; } sfx.tap(); undo(); };
+})();
 
 /* ---------- TELA SEMPRE ACESA ---------- */
 let wl = null;
@@ -1368,6 +1406,35 @@ function quickTimer(A, done) {
   startTimer(A, null, done);
 }
 
+/* ---------- AJUSTES (início) ---------- */
+render.ajustes = () => {
+  $('#ajList').innerHTML = `
+    <div class="menu-sec">SOM E JOGO</div>
+    <div class="sw-list">${switchesHTML()}</div>
+    <div class="menu-sec">CARTAS DA CASA</div>
+    <button class="btn blue small" data-a="regras">EDITAR AS CARTAS</button>
+    <div class="row2"><button class="btn blue small" data-a="share">COMPARTILHAR</button><button class="btn blue small" data-a="import">IMPORTAR</button></div>
+    <div class="menu-sec">AJUDA</div>
+    <button class="btn blue small" data-a="tutorial">COMO JOGAR</button>
+    ${needsInstall ? '<button class="btn blue small" data-a="instalar">INSTALAR NO IPHONE</button>' : ''}
+    <div class="menu-sec danger">ZONA DE PERIGO</div>
+    <button class="btn red small" data-a="wipe">APAGAR TUDO</button>
+    <div class="credit">${CREDIT}</div>`;
+};
+$('#ajList').addEventListener('click', e => {
+  if (toggleSwitch(e)) return;
+  const b = e.target.closest('[data-a]'); if (!b) return; sfx.tap();
+  const v = b.dataset.a;
+  if (v === 'share') $('#btnShareRules').click();
+  else if (v === 'import') $('#btnImportRules').click();
+  else if (v === 'wipe') confirmSheet('APAGAR TUDO?', 'Some a roda, o placar, as regras editadas e os ajustes. O app volta como novo. Não dá pra desfazer.', 'APAGAR TUDO', () => {
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    S = fresh(); undoStack.length = 0; redoStack.length = 0; save();
+    toast('Tudo apagado'); prev = []; go('home', false);
+  });
+  else go(v);
+});
+
 /* ---------- TECLADO (iPhone) ---------- */
 if (window.visualViewport) {
   const vv = window.visualViewport;
@@ -1397,7 +1464,7 @@ function closeSheet() {
 }
 function confirmSheet(title, msg, okLabel, onOk) {
   sfx.tap();
-  openSheet(`<div class="sheet-title">${esc(title)}</div><div class="sheet-sub">${esc(msg)}</div>
+  openSheet(`<div class="sheet-title">${esc(title)}</div><div class="sheet-sub">${withIcons(esc(msg))}</div>
     <div class="row2"><button class="btn blue small" data-no>VOLTAR</button><button class="btn red small" data-yes>${esc(okLabel)}</button></div>`, box => {
     $('[data-no]', box).onclick = () => { sfx.tap(); closeSheet(); };
     $('[data-yes]', box).onclick = () => { closeSheet(); sfx.bad(); buzz(40); onOk(); };
@@ -1410,7 +1477,7 @@ function toast(msg) {
     Object.assign(t.style, { position: 'absolute', left: '50%', top: 'calc(env(safe-area-inset-top,0px) + 72px)', transform: 'translateX(-50%)', zIndex: 95,
       background: 'var(--yellow)', color: 'var(--ink)', border: '3px solid var(--ink)', borderRadius: '10px', padding: '10px 14px', fontWeight: 900,
       boxShadow: '0 4px 0 var(--ink)', whiteSpace: 'nowrap', transition: 'opacity .18s, transform .35s cubic-bezier(.34,1.56,.64,1)', pointerEvents: 'none' }); }
-  t.textContent = msg; t.style.opacity = 1; t.style.transform = 'translateX(-50%) translateY(0) scale(1)';
+  t.innerHTML = withIcons(esc(msg)); t.style.opacity = 1; t.style.transform = 'translateX(-50%) translateY(0) scale(1)';
   clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; t.style.transform = 'translateX(-50%) translateY(-14px) scale(.95)'; }, 2000);
 }
 

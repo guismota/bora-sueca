@@ -540,3 +540,21 @@ html.ios-app #app{bottom:auto;height:var(--appH,100vh)}
 .rw-tag i{width:0;height:0;border-top:14px solid transparent;border-bottom:14px solid transparent;border-right:20px solid #fff}
 .pl.flash .s,.turn-name.flash{animation:flashNum .9s ease-out}
 @keyframes flashNum{0%,40%{color:var(--sky);transform:scale(1.35);text-shadow:0 0 14px var(--sky)}100%{transform:none}}
+
+/* ===== ÍCONE ÚNICO / REFAZER ===== */
+.flipx{display:inline-block;transform:scaleX(-1)}
+.ic-in{display:inline-flex;vertical-align:-5px;margin:0 2px}
+.ic-in .ico{width:18px;height:18px}
+#btnUndo{position:relative;-webkit-touch-callout:none}
+#btnUndo::after{content:'';position:absolute;inset:-4px;border-radius:13px;border:3px solid var(--yellow);opacity:0;transform:scale(.7)}
+#btnUndo.holding::after{animation:hold .8s linear forwards}
+@keyframes hold{0%{opacity:.2;transform:scale(.7)}100%{opacity:1;transform:scale(1.1)}}
+#mesa.ff{animation:ffShake .45s steps(6)}
+@keyframes ffShake{0%{transform:none;filter:none}20%{transform:translateX(-10px) skewX(6deg);filter:hue-rotate(-40deg) saturate(1.6)}
+  40%{transform:translateX(8px) skewX(-5deg)}60%{transform:translateX(-6px) skewX(3deg)}80%{transform:translateX(3px)}100%{transform:none;filter:none}}
+.rw-tag.fwd i{border-right:0;border-left:20px solid #fff}
+/* ===== AJUSTES ===== */
+.home-gear{position:absolute;top:calc(var(--st) + 14px);right:18px;z-index:3}
+.aj-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:var(--s2);padding-bottom:var(--s3)}
+.aj-list .menu-sec{margin-top:var(--s2)}
+.menu-sec.danger{color:#ff8a8a}
