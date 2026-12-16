@@ -1154,7 +1154,7 @@ function checkRulesLink() {
 
 /* ---------- MÚSICA DE FUNDO (lo-fi de cassino, gerada no app) ---------- */
 const MUSIC = (() => {
-  const BPM = 74, S16 = 60 / BPM / 4, VOL = .2;
+  const BPM = 74, S16 = 60 / BPM / 4, VOL = .4;
   // Dm9 → G13 → Cmaj9 → A7(b9): ii-V-I com cara de cassino
   const PROG = [
     { root: 38, v: [53, 57, 60, 64], mel: [69, 72] },
