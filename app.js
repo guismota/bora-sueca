@@ -56,6 +56,12 @@ const CREDIT = 'feito por @guilherme.smota · beta · não comercializar';
 const fresh = () => ({ players: [], turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, muted: false, hist: [], custom: {} });
 let S;
 try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { S = fresh(); }
+addEventListener('storage', e => {
+  if (e.key !== KEY || !e.newValue) return;
+  try { S = Object.assign(fresh(), JSON.parse(e.newValue)); } catch (err) { return; }
+  if (render[screen] && !$('#cardLayer').classList.contains('open')) render[screen]();
+  toast('Atualizado pela outra aba');
+});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
 
 const P = id => S.players.find(p => p.id === id);
@@ -219,11 +225,17 @@ render.roda = () => {
 };
 $('#rodaList').addEventListener('input', e => {
   if (!e.target.matches('[data-name]')) return;
-  const p = P(e.target.closest('.prow').dataset.id); p.name = e.target.value.trim() || p.name; save();
+  const p = P(e.target.closest('.prow').dataset.id), v = e.target.value.trim();
+  const dup = v && S.players.some(x => x.id !== p.id && x.name.toLowerCase() === v.toLowerCase());
+  e.target.closest('.prow').classList.toggle('dup', !!dup);
+  if (v && !dup) { p.name = v; save(); }
 });
 $('#rodaList').addEventListener('focusout', e => {
   if (!e.target.matches('[data-name]')) return;
-  const p = P(e.target.closest('.prow').dataset.id); if (p) e.target.value = p.name;
+  const row = e.target.closest('.prow'), p = P(row.dataset.id);
+  if (row.classList.contains('dup')) toast('Já tem ' + e.target.value.trim() + '. Põe um apelido');
+  row.classList.remove('dup');
+  if (p) e.target.value = p.name;
 });
 $('#rodaList').addEventListener('click', e => {
   const row = e.target.closest('.prow'); if (!row) return;
@@ -282,6 +294,11 @@ $('#btnStart').onclick = () => {
 render.mesa = () => {
   if (S.players.length < 2) { go('roda', false); return; }
   keepAwake();
+  if (S.pending && !busy && !$('#cardLayer').classList.contains('open')) {
+    const pd = S.pending;
+    if (P(pd.d) && (CARDS[pd.r])) { busy = true; turnDouble = !!pd.dbl; setTimeout(() => { showCard(pd.r, pd.s, pd.d); toast('Voltou na carta que tava aberta'); }, 380); }
+    else { S.pending = null; save(); }
+  }
   $('.vez').textContent = (S.dir || 1) < 0 ? 'VEZ DE · ↺ RODA INVERTIDA' : 'VEZ DE';
   const tn = $('#turnName'), nm = dname(cur().id);
   if (tn.textContent !== nm) { tn.textContent = nm; tn.classList.remove('swap'); void tn.offsetWidth; tn.classList.add('swap'); }
@@ -505,6 +522,7 @@ $('#deck').onclick = () => {
   S.chaosIn--;
   const chaos = o.chaos && S.chaosIn <= 0;
   if (S.chaosIn <= 0) S.chaosIn = 4 + rand(13);
+  S.pending = { r: rank, s: suit, d: cur().id };
   save();
   if (chaos) showChaos(CHAOS[rand(CHAOS.length)], cur().id, () => showCard(rank, suit, cur().id));
   else showCard(rank, suit, cur().id);
@@ -609,7 +627,8 @@ function showCard(rank, suit, drawer) {
   L.classList.add('open');
 
   if (C.kind === 'cs') S.cs = true;
-  if (C.kind === 'nine') S.nines.push(drawer);
+  if (C.kind === 'nine' && !S.nines.includes(drawer)) S.nines.push(drawer);
+  if (S.pending) S.pending.dbl = turnDouble;
   save();
 
   setTimeout(() => {
@@ -699,6 +718,8 @@ function showCard(rank, suit, drawer) {
             const v = $('#nk', box).value.trim();
             if (!pick) { toast('Escolhe quem vai ser'); return; }
             if (!v) { $('#nk', box).focus(); return; }
+            const low = v.toLowerCase();
+            if (S.players.some(p => p.name.toLowerCase() === low) || S.pets.some(x => x.pet !== pick && x.nick.toLowerCase() === low)) { toast('Esse nome já tá na roda. Inventa outro'); $('#nk', box).focus(); return; }
             S.pets = S.pets.filter(x => x.pet !== pick);
             S.pets.push({ pimp: drawer, pet: pick, nick: v }); bumpStat(stats().pet, pick);
             save(); closeSheet(); sfx.rule(); buzz(40); next(true);
@@ -784,6 +805,7 @@ function startTimer(A, drawer, onEnd) {
 function endTurn(total, rulePop) {
   stopTimer();
   closeLayer();
+  S.pending = null;
   if (turnDouble && total && typeof total === 'object') { total = { ...total }; for (const k in total) total[k] *= 2; }
   turnDouble = false;
   const n0 = S.players.length;

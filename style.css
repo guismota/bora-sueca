@@ -558,3 +558,36 @@ html.ios-app #app{bottom:auto;height:var(--appH,100vh)}
 .aj-list{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:var(--s2);padding-bottom:var(--s3)}
 .aj-list .menu-sec{margin-top:var(--s2)}
 .menu-sec.danger{color:#ff8a8a}
+
+/* ===== CORREÇÕES DO QA ===== */
+/* 1. aviso de conquista não engole toques */
+.ach{pointer-events:none}
+/* 2. rebobinar não mexe a barra de cima */
+#mesa.rw,#mesa.ff{animation:none}
+#mesa.rw>:not(.top){animation:rwShake .45s steps(6)}
+#mesa.ff>:not(.top){animation:ffShake .45s steps(6)}
+/* 3. botões da gaveta não encolhem (menu no iPhone SE) */
+.sheet-box>*{flex-shrink:0}
+/* 8. selo de zoeira dentro da tela */
+.stamp{right:2px;max-width:56%}
+/* 9. celular deitado */
+#rotate{display:none;position:absolute;inset:0;z-index:99;background:var(--navy);flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center}
+#rotate svg{width:54px;height:54px;fill:none;stroke:var(--yellow);stroke-width:2;animation:rot 1.6s ease-in-out infinite}
+@keyframes rot{0%,30%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
+#rotate b{font-family:'Bungee';font-weight:400;font-size:22px;color:var(--yellow)}
+#rotate span{font-size:14px;opacity:.8}
+@media (orientation:landscape) and (max-height:500px){#rotate{display:flex}}
+/* 10. ✕ da retrospectiva acima do slide final */
+.rclose{z-index:9}
+/* 11. botões de ícone com 44px */
+.icon{width:44px;height:44px}
+/* 12. textos maiores, mais contraste e folga nos botões */
+.wb-e{font-size:11px}
+.ach small{font-size:11px}
+.mini-card .t{font-size:10px}
+.credit{font-size:11px;opacity:.6}
+.chip.empty{opacity:.7}
+.btn,.btn.small{padding-left:10px;padding-right:10px}
+.btn.small{letter-spacing:.5px}
+.prow.dup{border-color:var(--red);box-shadow:0 4px 0 var(--red)}
+.prow.dup input{color:var(--red)}
