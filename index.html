@@ -176,7 +176,7 @@
     <div class="stats" id="stats"></div>
     <div id="rank" class="rank"></div>
     <div class="bottom" style="display:flex;flex-direction:column;gap:12px">
-      <button class="btn yellow small shine" id="btnShare">COMPARTILHAR PLACAR</button>
+      <div class="row2"><button class="btn yellow small shine" id="btnRetro">RETROSPECTIVA</button><button class="btn yellow small" id="btnShare">COMPARTILHAR</button></div>
       <div class="row2">
         <button class="btn blue small" data-back>◂ MESA</button>
         <button class="btn red small" id="btnZerar">ZERAR</button>
@@ -192,6 +192,18 @@
       <span class="icon ghost"></span>
     </div>
     <div id="regrasList" class="regras-list"></div>
+    <div class="bottom row2">
+      <button class="btn blue small" id="btnImportRules">IMPORTAR</button>
+      <button class="btn yellow small" id="btnShareRules">COMPARTILHAR</button>
+    </div>
+  </section>
+
+  <!-- RETROSPECTIVA -->
+  <section id="retro" class="screen">
+    <div class="bars" id="rbars"></div>
+    <button class="icon rclose" data-back>✕</button>
+    <div class="rtap l" id="rprev"></div><div class="rtap r" id="rnext"></div>
+    <div class="story" id="story"></div>
   </section>
 
   <div id="cardLayer"></div>

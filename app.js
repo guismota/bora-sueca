@@ -102,6 +102,7 @@ const centerOf = el => { const r = el.getBoundingClientRect(); return [r.left + 
 /* ================= NAVEGAÇÃO ================= */
 let screen = 'home', prev = [];
 function go(id, push = true) {
+  if (typeof rTimer !== 'undefined') clearTimeout(rTimer);
   if (push && id !== screen) prev.push(screen);
   screen = id;
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
@@ -157,7 +158,7 @@ $('#btnNew').onclick = () => {
 };
 function resetGame() {
   S.players.forEach(p => p.shots = 0);
-  Object.assign(S, { turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, hist: [] });
+  Object.assign(S, { turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, hist: [], stats: null, streak: {}, startedAt: null });
   save();
 }
 
@@ -211,7 +212,7 @@ $('#btnStart').onclick = () => {
   if (S.players.length < 2) return;
   const pending = $('#addName').value.trim();
   if (pending) { toast('Toca em ♀ ou ♂ pra adicionar ' + pending); return; }
-  S.started = true; save(); sfx.reveal(); buzz(30);
+  S.started = true; S.startedAt = S.startedAt || Date.now(); save(); sfx.reveal(); buzz(30);
   prev = ['home']; go('mesa', false);
 };
 
@@ -269,6 +270,7 @@ $('#btnMenu').onclick = () => {
     <button class="btn blue small" data-m="regras">REGRAS</button>
     ${needsInstall ? '<button class="btn blue small" data-m="instalar">INSTALAR NO IPHONE</button>' : ''}
     <button class="btn blue small" data-m="placar">PLACAR</button>
+    <button class="btn yellow small" data-m="retro">FIM DA NOITE · RETROSPECTIVA</button>
     <button class="btn red small" data-m="novo">NOVO JOGO</button>
     <button class="btn yellow small" data-m="home">INÍCIO</button>`, box => {
     box.onclick = e => {
@@ -348,7 +350,7 @@ $('#deck').onclick = () => {
   ac(); sfx.swoosh(); buzz(20); keepAwake();
   snap();
   const rank = RANKS[rand(13)], suit = SUITS[rand(4)];
-  S.cards++;
+  S.cards++; bumpStat(stats().ranks, rank);
   S.hist = [{ r: rank, s: suit.s, red: suit.red, by: dname(cur().id) }, ...(S.hist || [])].slice(0, 30);
   save();
   showCard(rank, suit, cur().id);
@@ -439,7 +441,7 @@ function showCard(rank, suit, drawer) {
       $('#ok', A).onclick = () => {
         sfx.tap();
         openSheet(`<div class="sheet-title">DISTRIBUI ${C.n}</div><div class="sheet-sub">${esc(dname(drawer))} escolhe quem bebe.</div><div id="sdp"></div>`, box => {
-          drinkPanel($('#sdp', box), { quota: C.n, label: 'PRONTO ▸', onCancel: closeSheet, onConfirm: t => { closeSheet(); endTurn(t); } });
+          drinkPanel($('#sdp', box), { quota: C.n, label: 'PRONTO ▸', onCancel: closeSheet, onConfirm: t => { closeSheet(); bumpStat(stats().given, drawer, sumT(t)); endTurn(t); } });
         });
       };
       break;
@@ -448,7 +450,7 @@ function showCard(rank, suit, drawer) {
         ? `<button class="btn yellow" id="nx">GUARDEI ▸</button>`
         : `<div class="row2"><button class="btn red small" id="err">QUEM ERROU?</button><button class="btn yellow small" id="nx">PRÓXIMA ▸</button></div>`;
       $('#nx', A).onclick = () => { sfx.tap(); next(); };
-      if ($('#err', A)) $('#err', A).onclick = () => { sfx.tap(); drinkSheet({ title: 'QUEM ERROU?', label: 'BEBEU ▸', onDone: () => next() }); };
+      if ($('#err', A)) $('#err', A).onclick = () => { sfx.tap(); drinkSheet({ title: 'QUEM ERROU?', label: 'BEBEU ▸', onTurn: t => endTurn(t) }); };
       break;
     case 'rule':
       A.innerHTML = `<div class="row2"><button class="btn blue small" id="skip">PULAR</button><button class="btn yellow small" id="ok">CRIAR REGRA ▸</button></div>`;
@@ -481,7 +483,7 @@ function showCard(rank, suit, drawer) {
             if (!pick) { toast('Escolhe quem vai ser'); return; }
             if (!v) { $('#nk', box).focus(); return; }
             S.pets = S.pets.filter(x => x.pet !== pick);
-            S.pets.push({ pimp: drawer, pet: pick, nick: v });
+            S.pets.push({ pimp: drawer, pet: pick, nick: v }); bumpStat(stats().pet, pick);
             save(); closeSheet(); sfx.rule(); buzz(40); next(true);
           },
         });
@@ -498,8 +500,13 @@ function endTurn(total, rulePop) {
   const L = $('#cardLayer');
   L.classList.remove('open'); L.innerHTML = '';
   S.turn = (S.turn + 1) % S.players.length;
+  const hits = streakTurn(total && typeof total === 'object' ? total : null);
   save(); render.mesa(); busy = false;
-  if (total && typeof total === 'object') giveShots(total);
+  if (total && typeof total === 'object') {
+    giveShots(total);
+    const n = Object.keys(total).filter(k => total[k] > 0).length;
+    if (hits.length) setTimeout(() => comboPop(hits), 140 * n + 350);
+  }
   if (rulePop === true || total === true) $$('#chips .chip').forEach(c => c.classList.add('pop'));
 }
 
@@ -551,12 +558,12 @@ function drinkPanel(host, { preset = {}, quota = 0, label = 'BEBERAM ▸', okAlw
   draw();
 }
 
-function drinkSheet({ title, sub = '', label, onDone }) {
+function drinkSheet({ title, sub = '', label, onDone, onTurn }) {
   openSheet(`<div class="sheet-title">${esc(title)}</div>${sub ? `<div class="sheet-sub">${esc(sub)}</div>` : ''}<div id="sdp"></div>`, box => {
     drinkPanel($('#sdp', box), {
       label,
       onCancel: closeSheet,
-      onConfirm: t => { if (!$('#cardLayer').classList.contains('open')) snap(); closeSheet(); if (onDone) onDone(); giveShots(t); },
+      onConfirm: t => { if (!$('#cardLayer').classList.contains('open')) snap(); closeSheet(); if (onTurn) return onTurn(t); if (onDone) onDone(); giveShots(t); },
     });
   });
 }
@@ -681,6 +688,207 @@ async function sharePlacar() {
 }
 $('#btnShare').onclick = sharePlacar;
 
+/* ---------- ESTATÍSTICAS / COMBO ---------- */
+function stats() { S.stats = S.stats || { given: {}, combo: {}, ranks: {}, pet: {} }; return S.stats; }
+const bumpStat = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
+const sumT = t => Object.values(t || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0);
+
+// conta quantas cartas seguidas cada um bebeu
+function streakTurn(total) {
+  S.streak = S.streak || {};
+  const hits = [];
+  S.players.forEach(p => {
+    if (total && total[p.id] > 0) {
+      const n = (S.streak[p.id] || 0) + 1; S.streak[p.id] = n;
+      const st = stats(); if (n > (st.combo[p.id] || 0)) st.combo[p.id] = n;
+      if (n >= 2) hits.push([p.id, n]);
+    } else S.streak[p.id] = 0;
+  });
+  return hits.sort((a, b) => b[1] - a[1]);
+}
+const COMBO_TXT = ['', '', 'DE NOVO KKKK', 'TÁ FREGUÊS', 'ALGUÉM SALVA', 'LENDÁRIO', 'CHAMA O SAMU'];
+function comboPop(hits) {
+  if (!hits.length) return;
+  const [id, n] = hits[0];
+  const el = document.createElement('div');
+  el.className = 'combo' + (n >= 4 ? ' mega' : '');
+  el.innerHTML = `<div class="c1">COMBO</div><div class="c2">x${n}</div><div class="c3">${esc(dname(id))}</div><div class="c4">${COMBO_TXT[Math.min(n, 6)]}</div>`;
+  $('#app').appendChild(el);
+  for (let i = 0; i < n + 2; i++) tone(330 * Math.pow(1.19, i), .12, { at: i * .07, vol: .06 });
+  tone(330 * Math.pow(1.19, n + 2), .4, { at: (n + 2) * .07, type: 'sawtooth', vol: .05 });
+  buzz([40, 30, 40, 30, 120]);
+  const [x, y] = [innerWidth / 2, innerHeight * .42];
+  burst(x, y, 30 + n * 15, 9 + n); shake();
+  setTimeout(() => { burst(x, y, 20 + n * 10, 12); }, 300);
+  setTimeout(() => el.remove(), 2100);
+}
+
+/* ---------- RETROSPECTIVA ---------- */
+function topOf(obj, valid = () => true) {
+  let best = null;
+  for (const [k, v] of Object.entries(obj || {})) if (valid(k) && v > 0 && (!best || v > best[1])) best = [k, v];
+  return best;
+}
+function retroData() {
+  const st = stats(), ps = S.players;
+  const tot = ps.reduce((a, p) => a + p.shots, 0);
+  const mins = S.startedAt ? Math.max(1, Math.round((Date.now() - S.startedAt) / 60000)) : 0;
+  const dur = mins >= 60 ? `${Math.floor(mins / 60)}h${String(mins % 60).padStart(2, '0')}` : `${mins} min`;
+  const sorted = [...ps].sort((a, b) => b.shots - a.shots);
+  const alive = id => !!P(id);
+  const out = [];
+  out.push({ k: 'A NOITE EM NÚMEROS', big: `${S.cards} cartas`, num: tot, unit: 'shots', cap: mins ? `em ${dur} de jogo. Ninguém aqui tá sóbrio.` : 'Ninguém aqui tá sóbrio.' });
+  if (sorted[0] && sorted[0].shots) out.push({ k: sorted[0].g === 'f' ? 'RAINHA DO FÍGADO' : 'REI DO FÍGADO', big: dname(sorted[0].id), num: sorted[0].shots, unit: 'shots', cap: 'Amanhã não lembra de nada. A gente lembra.' });
+  const g = topOf(st.given, alive);
+  if (g) out.push({ k: 'O CARRASCO', big: dname(g[0]), num: g[1], unit: 'shots dados', cap: 'Distribuiu sofrimento sem dó.' });
+  const c = topOf(st.combo, alive);
+  if (c && c[1] >= 2) out.push({ k: 'COMBO MAIS BRUTAL', big: dname(c[0]), num: 'x' + c[1], unit: 'seguidas', cap: 'O baralho tinha algo pessoal contra.' });
+  const r = topOf(st.ranks);
+  if (r) out.push({ k: 'CARTA DA NOITE', big: (CARDS[r[0]] ? card(r[0]).title : r[0]), num: r[0], unit: `saiu ${r[1]}x`, cap: 'A mais tirada da rodada.' });
+  const pt = topOf(st.pet, alive);
+  if (pt) out.push({ k: 'PUTINHA OFICIAL', big: dname(pt[0]), num: pt[1], unit: pt[1] > 1 ? 'vezes' : 'vez', cap: 'Todo mundo quis. Ninguém respeitou.' });
+  const low = [...ps].sort((a, b) => a.shots - b.shots)[0];
+  if (low && sorted.length > 2 && low.shots < sorted[0].shots) out.push({ k: 'O SANTO', big: dname(low.id), num: low.shots, unit: 'shots', cap: 'Suspeito. Muito suspeito.' });
+  out.push({ final: true });
+  return out;
+}
+
+let rIdx = 0, rList = [], rTimer = 0;
+render.retro = () => {
+  rList = retroData(); rIdx = 0;
+  $('#rbars').innerHTML = rList.map(() => '<i><b></b></i>').join('');
+  rShow();
+};
+function rShow() {
+  clearTimeout(rTimer);
+  const s = rList[rIdx], box = $('#story');
+  $$('#rbars i').forEach((b, i) => b.className = i < rIdx ? 'done' : i === rIdx ? 'now' : '');
+  if (s.final) {
+    const ps = [...S.players].sort((a, b) => b.shots - a.shots);
+    box.innerHTML = `<div class="sk">RANKING FINAL</div>
+      <div class="rfinal">${ps.map((p, i) => `<div class="rf ${i === 0 ? 'top' : ''}"><span>${i === 0 ? '♛' : i + 1}</span><b>${esc(dname(p.id))}</b><em>${p.shots}</em></div>`).join('')}</div>
+      <button class="btn yellow shine" id="rshare">POSTAR NOS STORIES</button>
+      <button class="btn blue small" id="rdone">FECHAR</button>
+      <div class="credit">feito por @guilherme.smota</div>`;
+    $('#rshare').onclick = shareStory;
+    $('#rdone').onclick = () => { sfx.tap(); back(); };
+    box.classList.add('final');
+    sfx.reveal(); burst(innerWidth / 2, innerHeight * .3, 50, 11);
+    return;
+  }
+  box.classList.remove('final');
+  box.innerHTML = `<div class="sk">${esc(s.k)}</div><div class="sbig">${esc(s.big)}</div>
+    <div class="snum">${esc(String(s.num))}</div><div class="sunit">${esc(s.unit)}</div><div class="scap">${esc(s.cap)}</div>`;
+  box.style.animation = 'none'; void box.offsetWidth; box.style.animation = '';
+  sfx.coin(0); buzz(20);
+  setTimeout(() => { const n = $('.snum', box); if (n) { const [x, y] = centerOf(n); burst(x, y, 30, 8); } }, 250);
+  rTimer = setTimeout(rNext, 5200);
+}
+function rNext() { if (rIdx < rList.length - 1) { rIdx++; rShow(); } }
+function rPrev() { if (rIdx > 0) { rIdx--; rShow(); } }
+$('#rnext').onclick = () => { sfx.tap(); rNext(); };
+$('#rprev').onclick = () => { sfx.tap(); rPrev(); };
+
+async function shareStory() {
+  sfx.tap();
+  try { await document.fonts.ready; } catch (e) {}
+  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, W * .5, H); gr.addColorStop(0, '#2a5cff'); gr.addColorStop(.5, '#1638b8'); gr.addColorStop(1, '#070d2b');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(0,0,0,.07)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
+  const T = (t, x, y, { f = 'Bungee', s = 40, col = '#fff5dc', al = 'center', w = '' } = {}) => { g.font = `${w} ${s}px ${f}, sans-serif`; g.textAlign = al; g.fillStyle = col; g.fillText(t, x, y); };
+  const fit = (t, max, s, f = 'Bungee', w = '') => { g.font = `${w} ${s}px ${f}, sans-serif`; while (g.measureText(t).width > max && t.length > 2) t = t.slice(0, -1); return t; };
+  const box = (x, y, w, h, fill, r = 26) => {
+    g.fillStyle = '#0a0f2e'; g.beginPath(); g.roundRect ? g.roundRect(x, y + 10, w, h, r) : g.rect(x, y + 10, w, h); g.fill();
+    g.fillStyle = fill; g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); g.fill();
+    g.lineWidth = 6; g.strokeStyle = '#0a0f2e'; g.stroke();
+  };
+  g.save(); g.translate(W / 2, 260); g.rotate(-.05);
+  T('SUECA', 0, 24, { s: 190, col: '#0a0f2e' }); T('SUECA', 0, 12, { s: 190, col: '#ff3a3a' }); T('SUECA', 0, 0, { s: 190, col: '#ffcc2e' });
+  g.restore();
+  T('RETROSPECTIVA · ' + new Date().toLocaleDateString('pt-BR'), W / 2, 370, { s: 38, col: '#7fb2ff' });
+  const items = rList.filter(s => !s.final);
+  let y = 440;
+  items.slice(0, 7).forEach((s, i) => {
+    box(80, y, W - 160, 150, i === 1 ? '#ff3a3a' : 'rgba(7,13,43,.92)', 22);
+    T(s.k, 120, y + 52, { s: 30, col: i === 1 ? '#ffe3e3' : '#7fb2ff', al: 'left' });
+    T(fit(String(s.big), 560, 52, 'Rubik', '900'), 120, y + 115, { f: 'Rubik', w: '900', s: 52, al: 'left' });
+    T(String(s.num), W - 120, y + 100, { s: 76, col: '#ffcc2e', al: 'right' });
+    T(s.unit, W - 120, y + 134, { f: 'Rubik', w: '700', s: 24, col: '#fff5dc', al: 'right' });
+    y += 178;
+  });
+  T('feito por @guilherme.smota', W / 2, H - 90, { f: 'Rubik', w: '700', s: 32, col: '#7fb2ff' });
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const file = new File([blob], 'sueca-retrospectiva.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Retrospectiva Sueca' }); } catch (e) {}
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'sueca-retrospectiva.png'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+}
+$('#btnRetro').onclick = () => { sfx.tap(); go('retro'); };
+
+/* ---------- REGRAS DA CASA (compartilhar) ---------- */
+const b64e = str => { const b = new TextEncoder().encode(str); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const b64d = str => { const s = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder().decode(Uint8Array.from(s, ch => ch.charCodeAt(0))); };
+function rulesCode() { return b64e(JSON.stringify(S.custom || {})); }
+function rulesLink() { return location.origin + location.pathname + '#regras=' + rulesCode(); }
+function parseRules(text) {
+  const m = String(text).match(/regras=([A-Za-z0-9_-]+)/) || String(text).trim().match(/^([A-Za-z0-9_-]{4,})$/);
+  if (!m) return null;
+  try {
+    const o = JSON.parse(b64d(m[1])), out = {};
+    for (const r of RANKS) if (o[r] && typeof o[r] === 'object') out[r] = { title: String(o[r].title || '').slice(0, 24), text: String(o[r].text || '').slice(0, 240) };
+    return out;
+  } catch (e) { return null; }
+}
+function applyRules(rules) {
+  snap(); S.custom = rules; save(); if (screen === 'regras') render.regras();
+  sfx.rule(); buzz(40); toast('REGRAS DA CASA APLICADAS');
+}
+function offerRules(rules, fromLink) {
+  const n = Object.keys(rules).length;
+  openSheet(`<div class="sheet-title">REGRAS DA CASA</div>
+    <div class="sheet-sub">${n ? `Alguém te mandou ${n} ${n > 1 ? 'cartas editadas' : 'carta editada'}.` : 'Essas são as regras originais.'} Usar elas? As suas regras editadas vão ser trocadas.</div>
+    ${fromLink && needsInstall ? '<div class="sheet-sub" style="opacity:.65">Tem o app instalado na tela inicial? Ele guarda as regras separado. Copia o código e cola lá em REGRAS → IMPORTAR.</div>' : ''}
+    <div class="row2"><button class="btn blue small" data-no>NÃO</button><button class="btn yellow small" data-yes>USAR</button></div>
+    ${fromLink && needsInstall ? '<button class="btn blue small" data-copy>COPIAR CÓDIGO</button>' : ''}`, box => {
+    $('[data-no]', box).onclick = () => { sfx.tap(); closeSheet(); };
+    $('[data-yes]', box).onclick = () => { closeSheet(); applyRules(rules); };
+    const cp = $('[data-copy]', box);
+    if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(location.hash.slice(1)); toast('CÓDIGO COPIADO'); } catch (e) { toast('Não deu pra copiar'); } };
+  });
+}
+$('#btnShareRules').onclick = async () => {
+  sfx.tap();
+  const n = Object.keys(S.custom || {}).length;
+  if (!n) { toast('Edita alguma carta no ✎ primeiro'); return; }
+  const url = rulesLink();
+  if (navigator.share) { try { await navigator.share({ title: 'Regras da casa · Sueca', text: 'Nossas regras da Sueca. Abre e toca em USAR:', url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast('LINK COPIADO'); } catch (e) { toast('Não deu pra copiar'); }
+};
+$('#btnImportRules').onclick = () => {
+  sfx.tap();
+  sheetInput({
+    title: 'IMPORTAR REGRAS', sub: 'Cola aqui o link ou o código que te mandaram.',
+    html: '<textarea class="field" id="imp" rows="3" placeholder="https://...#regras=..."></textarea>',
+    okLabel: 'IMPORTAR',
+    onOk: box => {
+      const r = parseRules($('#imp', box).value);
+      if (!r) { toast('Código inválido'); return; }
+      closeSheet(); applyRules(r);
+    },
+  });
+};
+function checkRulesLink() {
+  if (!location.hash.includes('regras=')) return;
+  const r = parseRules(location.hash);
+  if (r) setTimeout(() => offerRules(r, true), 600);
+  if (!needsInstall) history.replaceState(null, '', location.pathname);
+}
+
 /* ---------- SHEET / TOAST ---------- */
 function openSheet(html, bind) {
   const sh = $('#sheet');
@@ -711,6 +919,7 @@ function toast(msg) {
 
 /* ---------- INÍCIO ---------- */
 go(needsInstall ? 'instalar' : 'home', false);
+checkRulesLink();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
