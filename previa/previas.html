@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sueca — Prévias</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#070d2b; --blue:#1638b8; --blue2:#2a5cff; --sky:#7fb2ff;
+  --yellow:#ffcc2e; --red:#ff3a3a; --cream:#fff5dc; --ink:#0a0f2e;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#05081c;color:var(--cream);font-family:Rubik,system-ui,sans-serif;padding:32px 16px 60px}
+h1.page{font-family:'Pixelify Sans';font-size:28px;color:var(--yellow);text-align:center;margin-bottom:6px;letter-spacing:2px}
+p.page{text-align:center;opacity:.6;margin-bottom:28px;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:28px;justify-content:center}
+.wrap{display:flex;flex-direction:column;align-items:center;gap:10px}
+.label{font-family:'Pixelify Sans';font-size:14px;color:var(--sky);letter-spacing:1px}
+
+/* ===== PHONE ===== */
+.phone{width:340px;height:720px;border-radius:44px;border:10px solid #000;position:relative;overflow:hidden;
+  background:var(--navy);box-shadow:0 30px 60px rgba(0,0,0,.6)}
+.bg{position:absolute;inset:-40%;
+  background:
+   radial-gradient(circle at 30% 30%, #2a5cff 0, transparent 35%),
+   radial-gradient(circle at 70% 60%, #1638b8 0, transparent 40%),
+   radial-gradient(circle at 40% 85%, #3b1fa8 0, transparent 30%),
+   conic-gradient(from 0deg at 50% 50%, #0b1a5e, #12308f, #0b1a5e, #1a1270, #0b1a5e);
+  filter:blur(18px);animation:swirl 18s linear infinite}
+@keyframes swirl{to{transform:rotate(360deg)}}
+.crt{position:absolute;inset:0;pointer-events:none;z-index:50;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);
+  box-shadow:inset 0 0 90px rgba(0,0,0,.75)}
+.screen{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;padding:48px 18px 22px}
+.notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:100px;height:26px;background:#000;border-radius:20px;z-index:60}
+
+/* ===== TEXT ===== */
+.px{font-family:'Pixelify Sans',monospace}
+.shadow{text-shadow:0 4px 0 var(--ink)}
+
+/* ===== BUTTONS ===== */
+.btn{font-family:'Pixelify Sans';font-weight:700;font-size:22px;letter-spacing:2px;border:3px solid var(--ink);border-radius:12px;
+  padding:14px 0;text-align:center;color:#fff;box-shadow:0 6px 0 var(--ink);text-shadow:0 2px 0 rgba(0,0,0,.4);width:100%}
+.btn.red{background:var(--red)} .btn.blue{background:var(--blue2)} .btn.yellow{background:var(--yellow);color:var(--ink);text-shadow:none}
+.btn.small{font-size:15px;padding:10px 0;box-shadow:0 4px 0 var(--ink)}
+
+/* ===== CARD ===== */
+.card{background:var(--cream);border:3px solid var(--ink);border-radius:14px;position:relative;color:var(--ink);
+  box-shadow:0 8px 0 var(--ink), 0 18px 30px rgba(0,0,0,.5)}
+.card .corner{position:absolute;font-family:'Pixelify Sans';font-weight:700;line-height:.9;text-align:center}
+.card .tl{top:8px;left:10px} .card .br{bottom:8px;right:10px;transform:rotate(180deg)}
+.red-s{color:var(--red)} .ink-s{color:var(--ink)}
+.back{background:
+   repeating-linear-gradient(45deg,var(--red) 0 8px,#d92020 8px 16px);border:3px solid var(--ink);border-radius:14px;
+   box-shadow:0 6px 0 var(--ink);position:absolute}
+.back::after{content:'';position:absolute;inset:7px;border:3px solid var(--cream);border-radius:8px}
+
+/* ===== CHIPS ===== */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:11px;font-weight:700;background:rgba(7,13,43,.75);border:2px solid var(--sky);color:var(--cream);
+  padding:5px 8px;border-radius:8px;display:flex;gap:5px;align-items:center}
+.chip b{font-family:'Pixelify Sans';color:var(--yellow);font-size:12px}
+.chip.r{border-color:var(--red)} .chip.y{border-color:var(--yellow)}
+
+/* players strip */
+.strip{display:flex;gap:6px;overflow:hidden}
+.pl{flex:0 0 auto;background:rgba(7,13,43,.8);border:2px solid #2b3d8a;border-radius:10px;padding:6px 8px;text-align:center;min-width:58px}
+.pl .n{font-size:11px;font-weight:700}
+.pl .s{font-family:'Pixelify Sans';font-size:20px;color:var(--yellow);line-height:1.1}
+.pl.turn{border-color:var(--yellow);box-shadow:0 0 0 2px var(--yellow), 0 0 18px rgba(255,204,46,.5)}
+.pl.hot .s{color:var(--red)}
+
+/* anim */
+@keyframes float{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-8px) rotate(2deg)}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes shine{0%{left:-60%}60%,100%{left:130%}}
+@keyframes spark{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(.3)}}
+@keyframes wob{0%,100%{transform:rotate(-2deg)}50%{transform:rotate(2deg)}}
+.float{animation:float 3.2s ease-in-out infinite}
+.pulse{animation:pulse 1.4s ease-in-out infinite}
+.shine{position:relative;overflow:hidden}
+.shine::before{content:'';position:absolute;top:0;bottom:0;width:40%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);
+  animation:shine 2.6s ease-in-out infinite;z-index:3}
+.spark{position:absolute;width:8px;height:8px;background:var(--yellow);animation:spark 1.2s ease-out infinite}
+</style>
+</head>
+<body>
+<h1 class="page">SUECA · PRÉVIAS</h1>
+<p class="page">Fundo se mexe de verdade. Toque não funciona aqui, é só visual.</p>
+
+<div class="row">
+
+<!-- 1 HOME -->
+<div class="wrap"><div class="label">1 · INÍCIO</div>
+<div class="phone"><div class="notch"></div><div class="bg"></div><div class="crt"></div>
+<div class="screen" style="align-items:center">
+  <div style="position:relative;height:250px;width:100%;margin-top:30px">
+    <div class="back" style="width:110px;height:155px;left:40px;top:40px;transform:rotate(-18deg)"></div>
+    <div class="card" style="width:110px;height:155px;position:absolute;right:40px;top:40px;transform:rotate(16deg)">
+      <div class="corner tl red-s" style="font-size:22px">A<br>♥</div>
+      <div class="px red-s" style="position:absolute;inset:0;display:grid;place-items:center;font-size:58px">♥</div>
+    </div>
+    <div class="card float" style="width:120px;height:168px;position:absolute;left:50%;margin-left:-60px;top:20px">
+      <div class="corner tl ink-s" style="font-size:22px">K<br>♠</div>
+      <div class="px" style="position:absolute;inset:0;display:grid;place-items:center;font-size:70px;color:var(--blue)">♠</div>
+      <div class="corner br ink-s" style="font-size:22px">K<br>♠</div>
+    </div>
+  </div>
+  <div class="px shadow" style="font-size:78px;font-weight:700;color:var(--yellow);letter-spacing:4px;transform:rotate(-4deg);
+     text-shadow:0 5px 0 var(--red),0 10px 0 var(--ink);animation:wob 3s ease-in-out infinite">SUECA</div>
+  <div class="px" style="color:var(--sky);font-size:13px;letter-spacing:3px;margin-top:10px">TIRA · LÊ · BEBE</div>
+  <div style="margin-top:auto;width:100%;display:flex;flex-direction:column;gap:14px">
+    <div class="btn red shine pulse">JOGAR</div>
+    <div class="btn blue">REGRAS</div>
+  </div>
+</div></div></div>
+
+<!-- 2 RODA -->
+<div class="wrap"><div class="label">2 · MONTAR A RODA</div>
+<div class="phone"><div class="notch"></div><div class="bg"></div><div class="crt"></div>
+<div class="screen">
+  <div class="px shadow" style="font-size:34px;color:var(--yellow)">A RODA</div>
+  <div style="font-size:13px;opacity:.75;margin:4px 0 16px">Ordem = sentido da roda. Arrasta pra trocar.</div>
+  <div style="display:flex;flex-direction:column;gap:9px">
+    <!-- rows -->
+    <div style="display:flex;gap:8px;align-items:center;background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:10px 12px;box-shadow:0 4px 0 var(--ink)">
+      <span class="px" style="color:var(--blue);font-size:16px">01</span><b style="flex:1;font-size:17px">Gui</b>
+      <span style="background:var(--blue2);color:#fff;border:2px solid var(--ink);border-radius:8px;padding:2px 9px;font-weight:900">♂</span><span style="opacity:.3">⠿</span></div>
+    <div style="display:flex;gap:8px;align-items:center;background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:10px 12px;box-shadow:0 4px 0 var(--ink)">
+      <span class="px" style="color:var(--blue);font-size:16px">02</span><b style="flex:1;font-size:17px">Bia</b>
+      <span style="background:var(--red);color:#fff;border:2px solid var(--ink);border-radius:8px;padding:2px 9px;font-weight:900">♀</span><span style="opacity:.3">⠿</span></div>
+    <div style="display:flex;gap:8px;align-items:center;background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:10px 12px;box-shadow:0 4px 0 var(--ink)">
+      <span class="px" style="color:var(--blue);font-size:16px">03</span><b style="flex:1;font-size:17px">Lucas</b>
+      <span style="background:var(--blue2);color:#fff;border:2px solid var(--ink);border-radius:8px;padding:2px 9px;font-weight:900">♂</span><span style="opacity:.3">⠿</span></div>
+    <div style="display:flex;gap:8px;align-items:center;background:var(--cream);color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:10px 12px;box-shadow:0 4px 0 var(--ink)">
+      <span class="px" style="color:var(--blue);font-size:16px">04</span><b style="flex:1;font-size:17px">Mari</b>
+      <span style="background:var(--red);color:#fff;border:2px solid var(--ink);border-radius:8px;padding:2px 9px;font-weight:900">♀</span><span style="opacity:.3">⠿</span></div>
+    <div style="display:flex;gap:8px;align-items:center;border:3px dashed var(--sky);border-radius:12px;padding:10px 12px;color:var(--sky)">
+      <span class="px" style="font-size:16px">05</span><span style="flex:1">Nome...</span>
+      <span style="border:2px solid var(--sky);border-radius:8px;padding:2px 7px">♀</span><span style="border:2px solid var(--sky);border-radius:8px;padding:2px 7px">♂</span></div>
+  </div>
+  <div style="margin-top:auto"><div class="btn yellow">BORA ▸</div></div>
+</div></div></div>
+
+<!-- 3 MESA -->
+<div class="wrap"><div class="label">3 · MESA (ESPERANDO)</div>
+<div class="phone"><div class="notch"></div><div class="bg"></div><div class="crt"></div>
+<div class="screen">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+    <div class="px" style="font-size:12px;color:var(--sky)">REGRAS ATIVAS</div>
+    <div style="display:flex;gap:10px;font-size:16px;opacity:.8">🔊 🏆 ☰</div>
+  </div>
+  <div class="chips">
+    <div class="chip y"><b>8</b> Não pode falar "shot"</div>
+    <div class="chip"><b>6</b> CS Composto</div>
+    <div class="chip r"><b>10</b> Bia = "Bolinha" · cafetão Gui</div>
+    <div class="chip"><b>9</b> Lucas tá guardando</div>
+  </div>
+
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative">
+    <div class="px" style="font-size:13px;color:var(--sky);letter-spacing:2px">VEZ DE</div>
+    <div class="px shadow" style="font-size:46px;color:#fff;margin-bottom:24px">LUCAS</div>
+    <div style="position:relative;width:150px;height:210px" class="float">
+      <div class="back" style="width:150px;height:210px;top:10px;left:6px;opacity:.6"></div>
+      <div class="back" style="width:150px;height:210px;top:5px;left:3px;opacity:.8"></div>
+      <div class="back shine" style="width:150px;height:210px;top:0;left:0;display:grid;place-items:center">
+        <span class="px" style="position:relative;z-index:4;font-size:30px;font-weight:700;color:var(--yellow);text-shadow:0 3px 0 var(--ink);background:var(--ink);padding:4px 10px;border-radius:8px">TOCA</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="strip">
+    <div class="pl"><div class="n">Gui</div><div class="s">3</div></div>
+    <div class="pl hot"><div class="n">Bia</div><div class="s">7</div></div>
+    <div class="pl turn"><div class="n">Lucas</div><div class="s">2</div></div>
+    <div class="pl"><div class="n">Mari</div><div class="s">4</div></div>
+    <div class="pl"><div class="n">Pedro</div><div class="s">1</div></div>
+  </div>
+</div></div></div>
+
+<!-- 4 CARTA REGRA -->
+<div class="wrap"><div class="label">4 · CARTA VIRADA (REGRA)</div>
+<div class="phone"><div class="notch"></div><div class="bg"></div><div class="crt"></div>
+<div class="screen" style="align-items:center">
+  <div class="px" style="font-size:13px;color:var(--sky);letter-spacing:2px">LUCAS TIROU</div>
+  <div style="position:relative;margin-top:14px">
+    <span class="spark" style="left:20px;top:40px;--x:-40px;--y:-50px"></span>
+    <span class="spark" style="right:10px;top:20px;--x:50px;--y:-40px;background:var(--red);animation-delay:.3s"></span>
+    <span class="spark" style="right:0;bottom:80px;--x:50px;--y:30px;animation-delay:.6s"></span>
+    <span class="spark" style="left:0;bottom:60px;--x:-50px;--y:20px;background:#fff;animation-delay:.9s"></span>
+    <div class="card" style="width:250px;height:350px;transform:rotate(-2deg)">
+      <div class="corner tl red-s" style="font-size:28px">7<br>♦</div>
+      <div class="corner br red-s" style="font-size:28px">7<br>♦</div>
+      <div style="position:absolute;top:46px;left:20px;right:20px;text-align:center">
+        <div class="px red-s" style="font-size:90px;font-weight:700;line-height:1;text-shadow:0 5px 0 rgba(10,15,46,.15)">7</div>
+        <div class="px" style="background:var(--blue);color:var(--yellow);font-size:26px;font-weight:700;padding:6px 0;border:3px solid var(--ink);border-radius:8px;margin:10px -8px 12px;transform:rotate(2deg)">JOGO DO PI</div>
+        <div style="font-size:14px;line-height:1.35;font-weight:500">Contem em voz alta. Múltiplo de 3, ou número que começa/termina com 3 → fala <b class="red-s">"PI"</b>.</div>
+        <div style="font-size:12px;opacity:.6;margin-top:6px">Quem puxou pode trocar o 3 pelo 4.</div>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:auto;width:100%;display:flex;gap:10px">
+    <div class="btn red small" style="flex:1">QUEM ERROU?</div>
+    <div class="btn yellow small" style="flex:1">PRÓXIMA ▸</div>
+  </div>
+</div></div></div>
+
+<!-- 5 CARTA K -->
+<div class="wrap"><div class="label">5 · CARTA COM SHOT (K)</div>
+<div class="phone"><div class="notch"></div><div class="bg"></div><div class="crt"></div>
+<div class="screen" style="align-items:center">
+  <div class="px" style="font-size:13px;color:var(--sky);letter-spacing:2px">MARI TIROU</div>
+  <div class="card" style="width:220px;height:300px;margin-top:14px;transform:rotate(3deg)">
+    <div class="corner tl ink-s" style="font-size:26px">K<br>♣</div>
+    <div class="corner br ink-s" style="font-size:26px">K<br>♣</div>
+    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px">
+      <div class="px" style="font-size:96px;color:var(--blue);line-height:1">♚</div>
+      <div class="px" style="background:var(--yellow);font-size:24px;font-weight:700;padding:4px 14px;border:3px solid var(--ink);border-radius:8px;transform:rotate(-3deg)">REI</div>
+      <div style="font-weight:900;font-size:17px">Todos os homens bebem.</div>
+    </div>
+  </div>
+  <div class="px" style="margin:22px 0 8px;font-size:13px;color:var(--sky);letter-spacing:2px;align-self:flex-start">QUEM BEBE · toca pra tirar</div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;align-self:flex-start">
+    <span style="background:var(--yellow);color:var(--ink);border:3px solid var(--ink);border-radius:10px;padding:7px 12px;font-weight:900;box-shadow:0 3px 0 var(--ink)">Gui +1</span>
+    <span style="background:var(--yellow);color:var(--ink);border:3px solid var(--ink);border-radius:10px;padding:7px 12px;font-weight:900;box-shadow:0 3px 0 var(--ink)">Lucas +1</span>
+    <span style="background:var(--yellow);color:var(--ink);border:3px solid var(--ink);border-radius:10px;padding:7px 12px;font-weight:900;box-shadow:0 3px 0 var(--ink)">Pedro +1</span>
+    <span style="background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:10px;padding:7px 12px;font-weight:900;box-shadow:0 3px 0 var(--ink)">Bia +1 <small style="opacity:.8">(putinha do Gui)</small></span>
+  </div>
+  <div style="margin-top:auto;width:100%"><div class="btn yellow shine">BEBERAM! ▸</div></div>
+</div></div></div>
+
+<!-- 6 PLACAR -->
+<div class="wrap"><div class="label">6 · PLACAR</div>
+<div class="phone"><div class="notch"></div><div class="bg"></div><div class="crt"></div>
+<div class="screen">
+  <div class="px shadow" style="font-size:38px;color:var(--yellow);text-align:center;transform:rotate(-3deg)">PLACAR</div>
+  <div style="text-align:center;font-size:13px;opacity:.7;margin-bottom:18px">27 cartas · 42 shots</div>
+  <div style="background:var(--red);border:3px solid var(--ink);border-radius:14px;padding:16px;box-shadow:0 6px 0 var(--ink);display:flex;align-items:center;gap:12px;margin-bottom:14px" class="shine">
+    <div style="font-size:40px;position:relative;z-index:4">👑</div>
+    <div style="flex:1;position:relative;z-index:4"><div class="px" style="font-size:28px;font-weight:700">BIA</div><div style="font-size:12px;opacity:.85">Rainha da noite</div></div>
+    <div class="px" style="font-size:46px;color:var(--yellow);text-shadow:0 4px 0 var(--ink);position:relative;z-index:4">12</div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:8px">
+    <div style="display:flex;align-items:center;gap:10px;background:rgba(7,13,43,.8);border:2px solid #2b3d8a;border-radius:10px;padding:10px 12px">
+      <span class="px" style="color:var(--sky);width:22px">2</span><b style="flex:1">Gui</b>
+      <div style="flex:2;height:10px;background:#1a2560;border-radius:4px;overflow:hidden"><div style="width:75%;height:100%;background:var(--yellow)"></div></div>
+      <span class="px" style="color:var(--yellow);font-size:20px;width:26px;text-align:right">9</span></div>
+    <div style="display:flex;align-items:center;gap:10px;background:rgba(7,13,43,.8);border:2px solid #2b3d8a;border-radius:10px;padding:10px 12px">
+      <span class="px" style="color:var(--sky);width:22px">3</span><b style="flex:1">Mari</b>
+      <div style="flex:2;height:10px;background:#1a2560;border-radius:4px;overflow:hidden"><div style="width:58%;height:100%;background:var(--yellow)"></div></div>
+      <span class="px" style="color:var(--yellow);font-size:20px;width:26px;text-align:right">7</span></div>
+    <div style="display:flex;align-items:center;gap:10px;background:rgba(7,13,43,.8);border:2px solid #2b3d8a;border-radius:10px;padding:10px 12px">
+      <span class="px" style="color:var(--sky);width:22px">4</span><b style="flex:1">Lucas</b>
+      <div style="flex:2;height:10px;background:#1a2560;border-radius:4px;overflow:hidden"><div style="width:50%;height:100%;background:var(--yellow)"></div></div>
+      <span class="px" style="color:var(--yellow);font-size:20px;width:26px;text-align:right">6</span></div>
+    <div style="display:flex;align-items:center;gap:10px;background:rgba(7,13,43,.8);border:2px solid #2b3d8a;border-radius:10px;padding:10px 12px">
+      <span class="px" style="color:var(--sky);width:22px">5</span><b style="flex:1">Pedro</b>
+      <div style="flex:2;height:10px;background:#1a2560;border-radius:4px;overflow:hidden"><div style="width:25%;height:100%;background:var(--sky)"></div></div>
+      <span class="px" style="color:var(--sky);font-size:20px;width:26px;text-align:right">3</span></div>
+  </div>
+  <div style="margin-top:auto;display:flex;gap:10px">
+    <div class="btn blue small" style="flex:1">◂ MESA</div>
+    <div class="btn red small" style="flex:1">ZERAR</div>
+  </div>
+</div></div></div>
+
+</div>
+</body>
+</html>

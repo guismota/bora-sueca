@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Sueca</title>
+<meta name="theme-color" content="#070d2b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sueca">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div class="bg"><div class="swirl"></div></div>
+
+  <!-- INÍCIO -->
+  <section id="home" class="screen">
+    <div class="home-cards">
+      <div class="back hc1"></div>
+      <div class="card hc2"><div class="corner tl red-s">A<br>♥</div><div class="hc-mid red-s">♥</div></div>
+      <div class="card hc3 float"><div class="corner tl">K<br>♠</div><div class="hc-mid blue-s">♠</div><div class="corner br">K<br>♠</div></div>
+    </div>
+    <h1 class="logo">SUECA</h1>
+    <div class="tagline">TIRA · LÊ · BEBE</div>
+    <div class="home-btns">
+      <button class="btn red shine" id="btnPlay">JOGAR</button>
+      <button class="btn blue" id="btnNew" hidden>NOVO JOGO</button>
+      <button class="btn blue" data-go="regras">REGRAS</button>
+    </div>
+  </section>
+
+  <!-- RODA -->
+  <section id="roda" class="screen">
+    <div class="top">
+      <button class="icon" data-back>◂</button>
+      <h2 class="title">A RODA</h2>
+      <span class="icon ghost"></span>
+    </div>
+    <p class="hint">Na ordem da roda. Quem vem depois de você tá à sua esquerda.</p>
+    <div id="rodaList" class="roda-list"></div>
+    <div class="add-row">
+      <input id="addName" maxlength="14" placeholder="Nome..." autocomplete="off" enterkeyhint="done">
+      <button class="g-btn" data-addg="f">♀</button>
+      <button class="g-btn" data-addg="m">♂</button>
+    </div>
+    <div class="bottom"><button class="btn yellow" id="btnStart">BORA ▸</button></div>
+  </section>
+
+  <!-- MESA -->
+  <section id="mesa" class="screen">
+    <div class="top">
+      <span class="px count" id="cardCount">CARTA 0</span>
+      <div class="top-icons">
+        <button class="icon" id="btnMute">♪</button>
+        <button class="icon" data-go="placar">★</button>
+        <button class="icon" id="btnMenu">≡</button>
+      </div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="table">
+      <div class="px vez">VEZ DE</div>
+      <div class="px turn-name" id="turnName">—</div>
+      <button class="deck float" id="deck" aria-label="Tirar carta">
+        <span class="back d3"></span><span class="back d2"></span>
+        <span class="back d1 shine"><span class="px toca">TOCA</span></span>
+      </button>
+    </div>
+    <button class="btn blue small drank" id="btnDrank">ALGUÉM BEBEU</button>
+    <div class="strip" id="strip"></div>
+  </section>
+
+  <!-- PLACAR -->
+  <section id="placar" class="screen">
+    <div class="top">
+      <button class="icon" data-back>◂</button>
+      <h2 class="title">PLACAR</h2>
+      <span class="icon ghost"></span>
+    </div>
+    <div class="stats" id="stats"></div>
+    <div id="rank" class="rank"></div>
+    <div class="bottom row2">
+      <button class="btn blue small" data-back>◂ MESA</button>
+      <button class="btn red small" id="btnZerar">ZERAR</button>
+    </div>
+  </section>
+
+  <!-- REGRAS -->
+  <section id="regras" class="screen">
+    <div class="top">
+      <button class="icon" data-back>◂</button>
+      <h2 class="title">REGRAS</h2>
+      <span class="icon ghost"></span>
+    </div>
+    <div id="regrasList" class="regras-list"></div>
+  </section>
+
+  <div id="cardLayer"></div>
+  <div id="sheet"></div>
+  <canvas id="fx"></canvas>
+  <div class="crt"></div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
