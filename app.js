@@ -368,13 +368,31 @@ function snap() {
   const c = JSON.parse(JSON.stringify(S)); KEEP.forEach(k => delete c[k]);
   undoStack.push(JSON.stringify(c)); if (undoStack.length > 25) undoStack.shift();
 }
+function rewindFx() {
+  const b = $('#btnUndo'); if (b) { b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin'); }
+  const fx = document.createElement('div'); fx.className = 'rewind';
+  fx.innerHTML = '<div class="rw-tag"><i></i><i></i> REWIND</div><div class="rw-lines"></div>';
+  $('#app').appendChild(fx); setTimeout(() => fx.remove(), 900);
+  const m = $('#mesa'); m.classList.remove('rw'); void m.offsetWidth; m.classList.add('rw');
+  // som de fita voltando
+  if (fxOn()) { noise(.45, .06); tone(900, .45, { type: 'sawtooth', vol: .035, to: 120 }); tone(1400, .3, { type: 'square', vol: .02, at: .05, to: 300 }); }
+  buzz([15, 25, 15, 25, 15]);
+}
 function undo() {
   if (!undoStack.length) { toast('Nada pra desfazer'); return; }
   const keep = {}; KEEP.forEach(k => keep[k] = S[k]);
   const before = S.cards, h = (S.hist || [])[0];
+  const oldShots = {}; S.players.forEach(p => oldShots[p.id] = p.shots);
+  const oldTurn = cur() && cur().id;
   S = Object.assign(fresh(), JSON.parse(undoStack.pop()), keep);
-  save(); render.mesa(); sfx.swoosh(); buzz(20);
-  toast(S.cards < before && h ? `↶ Voltou: carta ${(CARDS[h.r] && CARDS[h.r].glyph) || h.r} de ${h.by}` : '↶ Voltou o último shot');
+  save(); rewindFx();
+  setTimeout(() => {
+    render.mesa();
+    S.players.forEach(p => { if (oldShots[p.id] !== p.shots) { const el = $(`#strip .pl[data-id="${p.id}"]`); if (el) el.classList.add('flash'); } });
+    const tn = $('#turnName'); tn.classList.remove('flash'); void tn.offsetWidth;
+    if (cur() && cur().id !== oldTurn) tn.classList.add('flash');
+    toast(S.cards < before && h ? `Voltou: carta ${(CARDS[h.r] && CARDS[h.r].glyph) || h.r} de ${h.by}` : 'Voltou o último shot');
+  }, 380);
 }
 $('#strip').addEventListener('click', e => {
   const el = e.target.closest('.pl'); if (!el || !P(el.dataset.id)) return;
@@ -382,7 +400,7 @@ $('#strip').addEventListener('click', e => {
   const t = chain({ [el.dataset.id]: 1 }).total;
   giveShots(t);
   const extra = Object.keys(t).length - 1;
-  toast(`${dname(el.dataset.id)} +1${extra ? ' (+ putinha)' : ''} · ↶ desfaz`);
+  toast(`${dname(el.dataset.id)} +1${extra ? ' (+ putinha)' : ''} · errou? desfaz em cima`);
 });
 $('#btnUndo').onclick = () => { sfx.tap(); undo(); };
 
@@ -1389,11 +1407,11 @@ let toastT;
 function toast(msg) {
   let t = $('#toast');
   if (!t) { t = document.createElement('div'); t.id = 'toast'; $('#app').appendChild(t);
-    Object.assign(t.style, { position: 'absolute', left: '50%', bottom: 'calc(env(safe-area-inset-bottom,0px) + 100px)', transform: 'translateX(-50%)', zIndex: 95,
+    Object.assign(t.style, { position: 'absolute', left: '50%', top: 'calc(env(safe-area-inset-top,0px) + 72px)', transform: 'translateX(-50%)', zIndex: 95,
       background: 'var(--yellow)', color: 'var(--ink)', border: '3px solid var(--ink)', borderRadius: '10px', padding: '10px 14px', fontWeight: 900,
       boxShadow: '0 4px 0 var(--ink)', whiteSpace: 'nowrap', transition: 'opacity .18s, transform .35s cubic-bezier(.34,1.56,.64,1)', pointerEvents: 'none' }); }
   t.textContent = msg; t.style.opacity = 1; t.style.transform = 'translateX(-50%) translateY(0) scale(1)';
-  clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; t.style.transform = 'translateX(-50%) translateY(14px) scale(.95)'; }, 2000);
+  clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; t.style.transform = 'translateX(-50%) translateY(-14px) scale(.95)'; }, 2000);
 }
 
 /* ---------- INÍCIO ---------- */

@@ -521,3 +521,22 @@ html.ios-app #app{bottom:auto;height:var(--appH,100vh)}
 .info-it b{display:block;font-family:'Bungee';font-weight:400;font-size:13px;color:var(--yellow);margin-bottom:4px;letter-spacing:.5px}
 .info-it p{font-size:14px;line-height:1.45;opacity:.92}
 .info-it p b{display:inline;font-family:Rubik;font-weight:900;font-size:14px;color:var(--yellow);margin:0}
+
+/* ===== DESFAZER: REBOBINAR ===== */
+#btnUndo.spin .ico{animation:spinBack .55s cubic-bezier(.34,1.3,.64,1)}
+@keyframes spinBack{from{transform:rotate(0)}to{transform:rotate(-360deg)}}
+#mesa.rw{animation:rwShake .45s steps(6)}
+@keyframes rwShake{0%{transform:translateX(0);filter:none}20%{transform:translateX(10px) skewX(-6deg);filter:hue-rotate(40deg) saturate(1.6)}
+  40%{transform:translateX(-8px) skewX(5deg)}60%{transform:translateX(6px) skewX(-3deg);filter:hue-rotate(-30deg)}80%{transform:translateX(-3px)}100%{transform:none;filter:none}}
+.rewind{position:absolute;inset:0;z-index:86;pointer-events:none;animation:fadeOut .3s .55s forwards}
+.rw-lines{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.08) 0 2px,transparent 2px 7px);
+  mix-blend-mode:screen;animation:rwRoll .5s linear infinite}
+.rw-lines::after{content:'';position:absolute;left:0;right:0;height:60px;top:-60px;background:linear-gradient(transparent,rgba(127,178,255,.35),transparent);animation:rwBar .6s linear}
+@keyframes rwRoll{to{background-position:0 -28px}}
+@keyframes rwBar{to{top:110%}}
+.rw-tag{position:absolute;top:44%;left:50%;transform:translate(-50%,-50%);background:rgba(4,7,25,.7);padding:10px 18px;border-radius:12px;font-family:'Bungee';font-size:34px;color:#fff;letter-spacing:2px;
+  text-shadow:2px 0 var(--red),-2px 0 var(--sky);display:flex;align-items:center;gap:2px;animation:rwBlink .25s steps(2) infinite}
+@keyframes rwBlink{50%{opacity:.35}}
+.rw-tag i{width:0;height:0;border-top:14px solid transparent;border-bottom:14px solid transparent;border-right:20px solid #fff}
+.pl.flash .s,.turn-name.flash{animation:flashNum .9s ease-out}
+@keyframes flashNum{0%,40%{color:var(--sky);transform:scale(1.35);text-shadow:0 0 14px var(--sky)}100%{transform:none}}
