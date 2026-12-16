@@ -817,7 +817,7 @@ function endTurn(total, rulePop) {
     const n = Object.keys(total).filter(k => total[k] > 0).length;
     if (hits.length) setTimeout(() => comboPop(hits), 140 * n + 350);
   }
-  checkAch(hits.length ? 2500 : 900);
+  checkAch(hits.length ? 2100 + hits[0][1] * 190 : 900);
   if (rulePop === true || total === true) $$('#chips .chip').forEach(c => c.classList.add('pop'));
 }
 
@@ -1065,21 +1065,47 @@ function nextAch() {
 }
 
 const COMBO_TXT = ['', '', 'DE NOVO KKKK', 'TÁ FREGUÊS', 'ALGUÉM SALVA', 'LENDÁRIO', 'CHAMA O SAMU'];
+const COMBO_HUES = ['#ffcc2e', '#ffcc2e', '#ffb020', '#ff8a1e', '#ff5a1e', '#ff3a3a', '#ff2266'];
 function comboPop(hits) {
   if (!hits.length) return;
   const [id, n] = hits[0];
   const el = document.createElement('div');
   el.className = 'combo' + (n >= 4 ? ' mega' : '');
-  el.innerHTML = `<div class="c1">COMBO</div><div class="c2">x${n}</div><div class="c3">${esc(dname(id))}</div><div class="c4">${COMBO_TXT[Math.min(n, 6)]}</div>`;
+  el.innerHTML = `<div class="c1">COMBO</div><div class="c2"><span id="cnum">x1</span></div><div class="c3">${esc(dname(id))}</div><div class="c4">${COMBO_TXT[Math.min(n, 6)]}</div>`;
   $('#app').appendChild(el);
-  MUSIC.duck(2.5);
-  for (let i = 0; i < n + 2; i++) tone(330 * Math.pow(1.19, i), .12, { at: i * .07, vol: .06 });
-  tone(330 * Math.pow(1.19, n + 2), .4, { at: (n + 2) * .07, type: 'sawtooth', vol: .05 });
-  buzz([40, 30, 40, 30, 120]);
-  const [x, y] = [innerWidth / 2, innerHeight * .42];
-  burst(x, y, 30 + n * 15, 9 + n); shake();
-  setTimeout(() => { burst(x, y, 20 + n * 10, 12); }, 300);
-  setTimeout(() => el.remove(), 2100);
+  MUSIC.duck(2.5 + n * .2);
+  buzz([40, 30, 40]);
+  const num = $('#cnum', el), STEP = 190;
+  // escada musical: sobe meio tom a cada degrau, em cima de uma base de cassino
+  const base = 392; // sol
+  const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21];
+  for (let i = 1; i <= n; i++) {
+    setTimeout(() => {
+      num.textContent = 'x' + i;
+      num.style.color = COMBO_HUES[Math.min(i, COMBO_HUES.length - 1)];
+      num.style.fontSize = (96 + i * 14) + 'px';
+      num.classList.remove('tick'); void num.offsetWidth; num.classList.add('tick');
+      const f = base * Math.pow(2, scale[Math.min(i - 1, scale.length - 1)] / 12);
+      tone(f, .14, { type: 'square', vol: .06 }); tone(f * 2, .08, { type: 'triangle', vol: .03, at: .02 });
+      buzz(20 + i * 6);
+      const r = num.getBoundingClientRect();
+      burst(r.left + r.width / 2, r.top + r.height / 2, 10 + i * 6, 5 + i);
+      if (i === n) {
+        // jackpot: arpejo + acorde
+        setTimeout(() => {
+          const top = base * Math.pow(2, scale[Math.min(n, scale.length - 1)] / 12);
+          [1, 1.26, 1.5, 2].forEach((m, k) => tone(top * m, .5, { type: 'triangle', vol: .05, at: k * .05 }));
+          tone(top / 2, .6, { type: 'sawtooth', vol: .035 });
+          noise(.25, .05);
+          el.classList.add('done'); shake(); buzz([30, 30, 80]);
+          const r2 = num.getBoundingClientRect();
+          burst(r2.left + r2.width / 2, r2.top + r2.height / 2, 40 + n * 12, 10 + n);
+        }, 120);
+      }
+    }, 260 + (i - 1) * STEP);
+  }
+  setTimeout(() => el.classList.add('out'), 260 + n * STEP + 1300);
+  setTimeout(() => el.remove(), 260 + n * STEP + 1700);
 }
 
 /* ---------- RETROSPECTIVA ---------- */
@@ -1131,10 +1157,11 @@ function rShow() {
     const ps = [...S.players].sort((a, b) => b.shots - a.shots);
     box.innerHTML = `<div class="sk">RANKING FINAL</div>
       <div class="rfinal">${ps.map((p, i) => `<div class="rf ${i === 0 ? 'top' : ''}"><span>${i === 0 ? '♛' : i + 1}</span><b>${esc(dname(p.id))}</b><em>${p.shots}</em></div>`).join('')}</div>
-      <button class="btn yellow shine" id="rshare">POSTAR NOS STORIES</button>
+      <div class="row2"><button class="btn yellow shine small" id="rcards">CARTÕES DA NOITE</button><button class="btn blue small" id="rshare">POSTAR RESUMO</button></div>
       ${retroEnd ? '<div class="row2"><button class="btn blue small" id="rdone">CONTINUAR JOGANDO</button><button class="btn red small" id="rnew">JOGO NOVO</button></div>' : '<button class="btn blue small" id="rdone">FECHAR</button>'}
       <div class="credit">${CREDIT}</div>`;
     $('#rshare').onclick = shareStory;
+    $('#rcards').onclick = () => { sfx.tap(); clearTimeout(rTimer); go('cartoes'); };
     $('#rdone').onclick = () => { sfx.tap(); retroEnd = false; back(); };
     if ($('#rnew')) $('#rnew').onclick = () => confirmSheet('FECHAR A NOITE?', 'Começa um jogo novo com a mesma roda. Shots, regras, putinhas e conquistas zeram. Posta a retrospectiva antes, se quiser guardar.', 'JOGO NOVO', () => { retroEnd = false; resetGame(); prev = ['home']; go('roda', false); });
     box.classList.add('final');
@@ -1196,6 +1223,121 @@ async function shareStory() {
   }
 }
 $('#btnRetro').onclick = () => { sfx.tap(); retroEnd = false; go('retro'); };
+
+/* ---------- CARTÕES DA NOITE (um por jogador) ---------- */
+function nightCards() {
+  const st = stats(), ps = [...S.players];
+  if (!ps.length) return [];
+  const sorted = [...ps].sort((a, b) => b.shots - a.shots);
+  const fem = p => p.g === 'f';
+  const achN = id => ((S.ach || {})[id] || []).length;
+  const taken = new Set(), title = {};
+  const give = (id, t, why) => { if (id && !taken.has(id)) { taken.add(id); title[id] = { t, why }; } };
+  const top = (fn, min = 1) => { const c = ps.filter(p => fn(p) >= min).sort((a, b) => fn(b) - fn(a)); return c.find(p => !taken.has(p.id)); };
+  let p;
+  if ((p = top(x => x.shots)) ) give(p.id, fem(p) ? 'RAINHA DO FÍGADO' : 'REI DO FÍGADO', 'quem mais bebeu');
+  if ((p = top(x => st.given[x.id] || 0, 2))) give(p.id, fem(p) ? 'A CARRASCA' : 'O CARRASCO', 'quem mais mandou beber');
+  if ((p = top(x => st.combo[x.id] || 0, 2))) give(p.id, 'FREGUÊS DO BARALHO', 'maior combo da noite');
+  if ((p = top(x => st.pet[x.id] || 0))) give(p.id, 'PUTINHA OFICIAL', 'mais vezes putinha');
+  if ((p = top(x => achN(x.id), 2))) give(p.id, fem(p) ? 'COLECIONADORA' : 'COLECIONADOR', 'mais conquistas');
+  if (ps.length > 2) { const low = [...ps].sort((a, b) => a.shots - b.shots).find(x => !taken.has(x.id)); if (low && low.shots < sorted[0].shots) give(low.id, fem(low) ? 'SANTA DO PAU OCO' : 'SANTO DO PAU OCO', 'quem menos bebeu'); }
+  for (const x of ps) if (!taken.has(x.id)) {
+    const t = x.shots === 0 ? 'FANTASMA DA RODADA' : x.shots <= 3 ? (fem(x) ? 'TURISTA' : 'TURISTA') : x.shots <= 7 ? 'FIRME E FORTE' : (fem(x) ? 'PROFISSIONAL' : 'PROFISSIONAL');
+    give(x.id, t, 'estilo da noite');
+  }
+  return sorted.map((x, i) => ({
+    id: x.id, pos: i + 1, name: dname(x.id), shots: x.shots, combo: st.combo[x.id] || 0, given: st.given[x.id] || 0,
+    ach: ((S.ach || {})[x.id] || []).map(a => (ACH.find(z => z.id === a) || {}).t).filter(Boolean), ...title[x.id],
+  }));
+}
+let cardsList = [];
+render.cartoes = () => {
+  cardsList = nightCards();
+  const date = new Date().toLocaleDateString('pt-BR');
+  $('#cardsTrack').innerHTML = cardsList.map(c => `
+    <div class="ncard-wrap"><div class="ncard ${c.pos === 1 ? 'gold' : ''}">
+      <div class="nc-top"><span>#${c.pos}</span><span>${date}</span></div>
+      <div class="nc-crown">${c.pos === 1 ? '♛' : '★'}</div>
+      <div class="nc-name">${esc(c.name)}</div>
+      <div class="nc-title">${c.t}</div>
+      <div class="nc-why">${c.why}</div>
+      <div class="nc-stats">
+        <div><b>${c.shots}</b><small>shots</small></div>
+        <div><b>${c.combo ? 'x' + c.combo : '—'}</b><small>maior combo</small></div>
+        <div><b>${c.given}</b><small>mandou beber</small></div>
+      </div>
+      <div class="nc-ach">${c.ach.length ? c.ach.slice(0, 4).map(a => `<span>★ ${esc(a)}</span>`).join('') : '<span class="none">sem conquistas… ainda</span>'}</div>
+      <div class="nc-foot">BORA SUECA</div>
+    </div>
+    <button class="btn yellow small shine" data-post="${c.id}">POSTAR ESSE</button></div>`).join('')
+    || '<p class="hint">Ninguém na roda ainda.</p>';
+  $('#cardsDots').innerHTML = cardsList.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('');
+  $('#cardsTrack').scrollLeft = 0;
+  setTimeout(() => { const r = $('#cardsTrack').getBoundingClientRect(); burst(innerWidth / 2, r.top + 120, 40, 9); sfx.reveal(); }, 300);
+};
+$('#cardsTrack').addEventListener('scroll', () => {
+  const t = $('#cardsTrack'), i = Math.round(t.scrollLeft / t.clientWidth);
+  $$('#cardsDots i').forEach((d, k) => d.classList.toggle('on', k === i));
+}, { passive: true });
+$('#cardsTrack').addEventListener('click', e => { const b = e.target.closest('[data-post]'); if (b) shareNightCard(b.dataset.post); });
+
+async function shareNightCard(id) {
+  sfx.tap(); toast('Gerando seu cartão…');
+  try { await document.fonts.ready; } catch (e) {}
+  const c = cardsList.find(x => x.id === id); if (!c) return;
+  const W = 1080, H = 1920, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, W * .5, H); gr.addColorStop(0, '#2a5cff'); gr.addColorStop(.5, '#1638b8'); gr.addColorStop(1, '#070d2b');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(0,0,0,.07)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
+  const T = (t, x, y, { f = 'Bungee', s = 40, col = '#fff5dc', al = 'center', w = '' } = {}) => { g.font = `${w} ${s}px ${f}, sans-serif`; g.textAlign = al; g.fillStyle = col; g.fillText(t, x, y); };
+  const fit = (t, max, s, f = 'Bungee', w = '') => { let z = s; g.font = `${w} ${z}px ${f}, sans-serif`; while (g.measureText(t).width > max && z > 30) { z -= 4; g.font = `${w} ${z}px ${f}, sans-serif`; } return z; };
+  const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); };
+  // logo
+  g.save(); g.translate(W / 2, 210); g.rotate(-.04);
+  T('BORA', 0, -120, { s: 60, col: '#0a0f2e' }); T('BORA', 0, -126, { s: 60, col: '#fff5dc' });
+  T('SUECA', 0, 18, { s: 150, col: '#0a0f2e' }); T('SUECA', 0, 8, { s: 150, col: '#ff3a3a' }); T('SUECA', 0, 0, { s: 150, col: '#ffcc2e' });
+  g.restore();
+  T('CARTÃO DA NOITE · ' + new Date().toLocaleDateString('pt-BR'), W / 2, 300, { s: 34, col: '#7fb2ff' });
+  // carta
+  const cx = 150, cy = 380, cw = W - 300, ch = 1260;
+  g.save(); g.translate(W / 2, cy + ch / 2); g.rotate(-.025); g.translate(-W / 2, -(cy + ch / 2));
+  g.fillStyle = '#0a0f2e'; rr(cx, cy + 18, cw, ch, 40); g.fill();
+  g.fillStyle = c.pos === 1 ? '#ffcc2e' : '#fff5dc'; rr(cx, cy, cw, ch, 40); g.fill();
+  g.lineWidth = 10; g.strokeStyle = '#0a0f2e'; rr(cx, cy, cw, ch, 40); g.stroke();
+  T('#' + c.pos, cx + 50, cy + 90, { s: 60, col: '#1638b8', al: 'left' });
+  T(c.pos === 1 ? '♛' : '★', W / 2, cy + 270, { s: 170, col: c.pos === 1 ? '#ff3a3a' : '#1638b8' });
+  let z = fit(c.name.toUpperCase(), cw - 120, 110);
+  T(c.name.toUpperCase(), W / 2, cy + 430, { s: z, col: '#0a0f2e' });
+  // faixa do título
+  g.fillStyle = '#0a0f2e'; rr(cx + 30, cy + 480, cw - 60, 130, 18); g.fill();
+  g.fillStyle = '#ff3a3a'; rr(cx + 30, cy + 470, cw - 60, 130, 18); g.fill();
+  z = fit(c.t, cw - 120, 66);
+  T(c.t, W / 2, cy + 560, { s: z, col: '#fff' });
+  T(c.why, W / 2, cy + 670, { f: 'Rubik', w: '700', s: 36, col: '#3a4470' });
+  // números
+  const cols = [[String(c.shots), 'SHOTS'], [c.combo ? 'x' + c.combo : '—', 'MAIOR COMBO'], [String(c.given), 'MANDOU BEBER']];
+  cols.forEach(([v, l], i) => {
+    const x = cx + cw / 6 + i * cw / 3;
+    T(v, x, cy + 830, { s: 96, col: '#0a0f2e' });
+    T(l, x, cy + 880, { f: 'Rubik', w: '900', s: 26, col: '#3a4470' });
+  });
+  // conquistas
+  const achs = c.ach.slice(0, 3);
+  (achs.length ? achs : ['sem conquistas… ainda']).forEach((a, i) => {
+    T((achs.length ? '★ ' : '') + a, W / 2, cy + 980 + i * 60, { f: 'Rubik', w: '900', s: 38, col: achs.length ? '#1638b8' : '#8a90a8' });
+  });
+  T('BORA SUECA', W / 2, cy + ch - 50, { s: 34, col: '#0a0f2e' });
+  g.restore();
+  T(CREDIT, W / 2, H - 70, { f: 'Rubik', w: '500', s: 24, col: 'rgba(127,178,255,.55)' });
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  const file = new File([blob], 'bora-sueca-' + c.name.toLowerCase().replace(/[^\w]+/g, '-') + '.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Meu cartão da noite · Bora Sueca' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
 
 /* ---------- REGRAS DA CASA (compartilhar) ---------- */
 const b64e = str => { const b = new TextEncoder().encode(str); let s = ''; b.forEach(x => s += String.fromCharCode(x)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };

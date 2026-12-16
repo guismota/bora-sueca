@@ -591,3 +591,40 @@ html.ios-app #app{bottom:auto;height:var(--appH,100vh)}
 .btn.small{letter-spacing:.5px}
 .prow.dup{border-color:var(--red);box-shadow:0 4px 0 var(--red)}
 .prow.dup input{color:var(--red)}
+
+/* ===== COMBO COM CONTADOR ===== */
+.combo{animation:comboIn .35s cubic-bezier(.2,1.5,.4,1) both}
+.combo.out{animation:comboOut .4s cubic-bezier(.4,0,1,1) forwards}
+@keyframes comboIn{from{opacity:0;transform:translate(-50%,-50%) scale(2.4) rotate(-12deg)}to{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-4deg)}}
+@keyframes comboOut{from{opacity:1;transform:translate(-50%,-50%) rotate(-4deg)}to{opacity:0;transform:translate(-50%,-75%) scale(.8) rotate(-4deg)}}
+.combo .c2{animation:none;min-height:150px;display:flex;align-items:center;justify-content:center}
+.combo .c2 span{display:inline-block;transition:color .15s,font-size .15s;font-size:96px}
+.combo .c2 span.tick{animation:tick .19s cubic-bezier(.2,1.8,.4,1)}
+@keyframes tick{0%{transform:scale(1.5) rotate(-6deg)}100%{transform:scale(1) rotate(0)}}
+.combo .c3,.combo .c4{opacity:0;transition:opacity .25s}
+.combo.done .c3,.combo.done .c4{opacity:1}
+.combo.done .c2 span{animation:fire .18s ease-in-out infinite alternate}
+/* ===== CARTÕES DA NOITE ===== */
+#cartoes{padding-left:0;padding-right:0}
+#cartoes .top,#cartoes .hint{padding:0 20px}
+.cards-track{flex:1;min-height:0;display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.cards-track::-webkit-scrollbar{display:none}
+.ncard-wrap{flex:0 0 100%;scroll-snap-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s3);padding:0 34px}
+.ncard-wrap .btn{max-width:300px}
+.ncard{width:100%;max-width:300px;background:var(--cream);color:var(--ink);border:4px solid var(--ink);border-radius:22px;box-shadow:0 10px 0 var(--ink),0 20px 40px rgba(0,0,0,.4);
+  padding:16px 16px 14px;display:flex;flex-direction:column;align-items:center;text-align:center;transform:rotate(-1.5deg)}
+.ncard.gold{background:var(--yellow)}
+.nc-top{align-self:stretch;display:flex;justify-content:space-between;font-family:'Bungee';font-size:13px;color:var(--blue)}
+.nc-crown{font-family:'Bungee';font-size:56px;line-height:1.1;color:var(--blue)}
+.ncard.gold .nc-crown{color:var(--red)}
+.nc-name{font-family:'Bungee';font-size:30px;line-height:1.05;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:uppercase}
+.nc-title{font-family:'Bungee';font-size:17px;background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:10px;padding:6px 10px;margin:10px 0 4px;box-shadow:0 4px 0 var(--ink);transform:rotate(1deg)}
+.nc-why{font-size:12px;font-weight:700;opacity:.65}
+.nc-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;align-self:stretch;margin:14px 0 10px}
+.nc-stats b{display:block;font-family:'Bungee';font-weight:400;font-size:26px;line-height:1}
+.nc-stats small{font-size:10px;font-weight:900;opacity:.65;text-transform:uppercase}
+.nc-ach{display:flex;flex-direction:column;gap:3px;min-height:40px}
+.nc-ach span{font-size:12px;font-weight:900;color:var(--blue)}
+.nc-ach .none{color:#8a90a8;font-weight:700}
+.nc-foot{font-family:'Bungee';font-size:12px;margin-top:10px;opacity:.6}
+.combo::before{inset:-150px -220px;background:radial-gradient(closest-side,rgba(4,7,25,.96),rgba(4,7,25,.8) 55%,transparent)}
