@@ -47,6 +47,8 @@ const CHAOS = [
 
 /* ================= ESTADO ================= */
 const KEY = 'sueca-v1';
+const ICON_M = '<svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.6" r="2.7"/><rect x="7.8" y="8.4" width="8.4" height="7.4" rx="1.9"/><rect x="8.9" y="14" width="2.7" height="8.2" rx="1.1"/><rect x="12.4" y="14" width="2.7" height="8.2" rx="1.1"/></svg>';
+const ICON_F = '<svg class="pic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="4.6" r="2.7"/><path d="M10 8.4h4c.8 0 1.4.5 1.6 1.2l2.3 7.6c.2.6-.3 1.2-.9 1.2H7c-.6 0-1.1-.6-.9-1.2l2.3-7.6c.2-.7.8-1.2 1.6-1.2z"/><rect x="9.4" y="17" width="2.2" height="5.2" rx="1"/><rect x="12.4" y="17" width="2.2" height="5.2" rx="1"/></svg>';
 const CREDIT = 'feito por @guilherme.smota · beta · não comercializar';
 const fresh = () => ({ players: [], turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, muted: false, hist: [], custom: {} });
 let S;
@@ -205,7 +207,7 @@ render.roda = () => {
     <div class="prow" data-id="${p.id}">
       <span class="num">${String(i + 1).padStart(2, '0')}</span>
       <input value="${esc(p.name)}" maxlength="14" data-name>
-      <button class="gtag ${p.g}" data-g>${p.g === 'f' ? '♀' : '♂'}</button>
+      <button class="gtag ${p.g}" data-g aria-label="${p.g === 'f' ? 'Mulher' : 'Homem'}, toca pra trocar">${p.g === 'f' ? ICON_F : ICON_M}</button>
       <button class="mini" data-up>▲</button>
       <button class="mini" data-del>✕</button>
     </div>`).join('') || '<p class="hint" style="margin-top:30px">Adiciona a galera aqui embaixo 👇</p>';
@@ -262,12 +264,12 @@ function addPlayer(g) {
 }
 $$('[data-addg]').forEach(b => b.onclick = () => addPlayer(b.dataset.addg));
 $('#addName').addEventListener('keydown', e => {
-  if (e.key === 'Enter') { e.preventDefault(); if ($('#addName').value.trim()) { if (lastG) addPlayer(lastG); else { $('#addName').blur(); toast('Toca em ♀ ou ♂ pra adicionar'); } } }
+  if (e.key === 'Enter') { e.preventDefault(); if ($('#addName').value.trim()) { if (lastG) addPlayer(lastG); else { $('#addName').blur(); toast('Toca no bonequinho pra adicionar'); } } }
 });
 $('#btnStart').onclick = () => {
   if (S.players.length < 2) return;
   const pending = $('#addName').value.trim();
-  if (pending) { toast('Toca em ♀ ou ♂ pra adicionar ' + pending); return; }
+  if (pending) { toast('Toca no bonequinho pra adicionar ' + pending); return; }
   S.started = true; S.startedAt = S.startedAt || Date.now(); save(); sfx.reveal(); buzz(30);
   prev = ['home']; go('mesa', false);
 };
@@ -317,7 +319,7 @@ $('#chips').addEventListener('click', e => {
     });
   }
 });
-$('#btnMute').onclick = () => { S.muted = !S.muted; save(); render.mesa(); sfx.tap(); };
+$('#btnMute').onclick = () => { S.muted = !S.muted; save(); render.mesa(); sfx.tap(); syncMusic(); toast(S.muted ? 'SOM DESLIGADO' : 'SOM LIGADO'); };
 $('#btnMenu').onclick = () => {
   sfx.tap();
   openSheet(`
@@ -326,6 +328,7 @@ $('#btnMenu').onclick = () => {
     <button class="btn blue small" data-m="tutorial">COMO JOGAR</button>
     <button class="btn blue small" data-m="regras">REGRAS</button>
     <div class="row2"><button class="btn small ${opts().jokers ? 'yellow' : 'blue off'}" data-m="jokers">CORINGAS ${opts().jokers ? 'ON' : 'OFF'}</button><button class="btn small ${opts().chaos ? 'yellow' : 'blue off'}" data-m="chaos">CAOS ${opts().chaos ? 'ON' : 'OFF'}</button></div>
+    <button class="btn small ${opts().music ? 'yellow' : 'blue off'}" data-m="music">MÚSICA ${opts().music ? 'LIGADA' : 'DESLIGADA'}</button>
     ${needsInstall ? '<button class="btn blue small" data-m="instalar">INSTALAR NO IPHONE</button>' : ''}
     <button class="btn blue small" data-m="placar">PLACAR</button>
     <button class="btn yellow small" data-m="retro">FIM DA NOITE · RETROSPECTIVA</button>
@@ -334,6 +337,7 @@ $('#btnMenu').onclick = () => {
     box.onclick = e => {
       const m = e.target.closest('[data-m]'); if (!m) return; closeSheet(); sfx.tap();
       const v = m.dataset.m;
+      if (v === 'music') { opts().music = !opts().music; save(); syncMusic(); toast(opts().music ? 'MÚSICA LIGADA' : 'MÚSICA DESLIGADA'); $('#btnMenu').click(); return; }
       if (v === 'jokers' || v === 'chaos') { opts()[v] = !opts()[v]; save(); toast((v === 'jokers' ? 'CORINGAS ' : 'CAOS ') + (opts()[v] ? 'LIGADO' : 'DESLIGADO')); $('#btnMenu').click(); return; }
       if (v === 'novo') confirmSheet('NOVO JOGO?', 'Apaga os shots, as regras do 6 e do 8, as putinhas, as conquistas e a retrospectiva. Os nomes da roda e as cartas que vocês editaram ficam. Não dá pra desfazer.', 'COMEÇAR DO ZERO', () => { resetGame(); go('roda'); });
       else if (v === 'home') confirmSheet('VOLTAR PRO INÍCIO?', 'O jogo fica salvo do jeito que tá. Depois é só tocar em CONTINUAR.', 'VOLTAR', () => { prev = []; go('home', false); });
@@ -435,7 +439,7 @@ $('#deck').onclick = () => {
   if (chaos) showChaos(CHAOS[rand(CHAOS.length)], cur().id, () => showCard(rank, suit, cur().id));
   else showCard(rank, suit, cur().id);
 };
-function opts() { S.opts = Object.assign({ jokers: true, chaos: true }, S.opts || {}); return S.opts; }
+function opts() { S.opts = Object.assign({ jokers: true, chaos: true, music: true }, S.opts || {}); return S.opts; }
 let turnDouble = false;
 
 function showChaos(ev, drawer, cont) {
@@ -449,7 +453,7 @@ function showChaos(ev, drawer, cont) {
     <div class="actions" id="acts"></div>`;
   clearTimeout(layerT); L.classList.remove('leaving', 'timing');
   L.classList.add('open', 'caos');
-  sfx.bad(); setTimeout(() => sfx.reveal(), 200); buzz([60, 40, 60, 40, 200]); shake();
+  MUSIC.duck(3); sfx.bad(); setTimeout(() => sfx.reveal(), 200); buzz([60, 40, 60, 40, 200]); shake();
   setTimeout(() => { burst(innerWidth / 2, innerHeight * .35, 60, 12); shake(); }, 300);
   const A = $('#acts', L);
   const go2 = () => { L.classList.remove('caos'); cont(); };
@@ -530,6 +534,7 @@ function showCard(rank, suit, drawer) {
   setTimeout(() => {
     const [x, y] = centerOf($('.flipper', L));
     burst(x, y, 46, 10); shake(); buzz([30, 40, 60]);
+    MUSIC.duck();
     if (lol) { sfx.bad(); setTimeout(sfx.laugh, 350); } else sfx.reveal();
   }, 430);
 
@@ -675,7 +680,7 @@ function startTimer(A, drawer) {
     paint();
     if (left <= 0) {
       stopTimer();
-      sfx.bad(); setTimeout(sfx.laugh, 300); buzz([80, 40, 80, 40, 200]); shake();
+      MUSIC.duck(2.5); sfx.bad(); setTimeout(sfx.laugh, 300); buzz([80, 40, 80, 40, 200]); shake();
       const fl = document.createElement('div'); fl.className = 'timeout'; fl.innerHTML = '<b>TRAVOU!</b><span>BEBE KKKK</span>';
       $('#app').appendChild(fl); setTimeout(() => fl.remove(), 1300);
       burst(innerWidth / 2, innerHeight / 2, 60, 12);
@@ -963,6 +968,7 @@ function comboPop(hits) {
   el.className = 'combo' + (n >= 4 ? ' mega' : '');
   el.innerHTML = `<div class="c1">COMBO</div><div class="c2">x${n}</div><div class="c3">${esc(dname(id))}</div><div class="c4">${COMBO_TXT[Math.min(n, 6)]}</div>`;
   $('#app').appendChild(el);
+  MUSIC.duck(2.5);
   for (let i = 0; i < n + 2; i++) tone(330 * Math.pow(1.19, i), .12, { at: i * .07, vol: .06 });
   tone(330 * Math.pow(1.19, n + 2), .4, { at: (n + 2) * .07, type: 'sawtooth', vol: .05 });
   buzz([40, 30, 40, 30, 120]);
@@ -1145,6 +1151,117 @@ function checkRulesLink() {
   if (r) setTimeout(() => offerRules(r, true), 600);
   if (!needsInstall) history.replaceState(null, '', location.pathname);
 }
+
+/* ---------- MÚSICA DE FUNDO (lo-fi de cassino, gerada no app) ---------- */
+const MUSIC = (() => {
+  const BPM = 74, S16 = 60 / BPM / 4, VOL = .2;
+  // Dm9 → G13 → Cmaj9 → A7(b9): ii-V-I com cara de cassino
+  const PROG = [
+    { root: 38, v: [53, 57, 60, 64], mel: [69, 72] },
+    { root: 43, v: [53, 57, 59, 64], mel: [71, 67] },
+    { root: 36, v: [52, 55, 59, 62], mel: [67, 64, 71] },
+    { root: 45, v: [52, 55, 58, 61], mel: [64, 67] },
+  ];
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  let on = false, bus, timer = 0, step = 0, nextT = 0, crack, noiseBuf;
+
+  function nbuf(a) {
+    if (noiseBuf) return noiseBuf;
+    noiseBuf = a.createBuffer(1, a.sampleRate, a.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return noiseBuf;
+  }
+  function env(a, g, t, peak, att, dur) {
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + att);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  }
+  function keys(a, m, t, dur, vel) { // piano elétrico macio
+    const g = a.createGain(), o1 = a.createOscillator(), o2 = a.createOscillator(), g2 = a.createGain();
+    o1.type = 'sine'; o1.frequency.value = hz(m) * (1 + (Math.random() - .5) * .002);
+    o2.type = 'sine'; o2.frequency.value = hz(m) * 2; g2.gain.value = .18;
+    o1.connect(g); o2.connect(g2).connect(g); g.connect(bus);
+    env(a, g, t, .05 * vel, .025, dur);
+    o1.start(t); o2.start(t); o1.stop(t + dur + .05); o2.stop(t + dur + .05);
+  }
+  function bass(a, m, t, dur, vel = 1) {
+    const g = a.createGain(), o = a.createOscillator(), f = a.createBiquadFilter();
+    o.type = 'triangle'; o.frequency.value = hz(m); f.type = 'lowpass'; f.frequency.value = 520;
+    o.connect(f).connect(g).connect(bus); env(a, g, t, .16 * vel, .02, dur);
+    o.start(t); o.stop(t + dur + .05);
+  }
+  function kick(a, t, vel = 1) {
+    const g = a.createGain(), o = a.createOscillator();
+    o.type = 'sine'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(42, t + .14);
+    o.connect(g).connect(bus); env(a, g, t, .32 * vel, .005, .28);
+    o.start(t); o.stop(t + .3);
+  }
+  function hit(a, t, { f = 1800, q = .8, type = 'bandpass', peak = .06, dur = .14 } = {}) {
+    const s = a.createBufferSource(), bf = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = nbuf(a); bf.type = type; bf.frequency.value = f; bf.Q.value = q;
+    s.connect(bf).connect(g).connect(bus); env(a, g, t, peak, .003, dur);
+    s.start(t, Math.random() * .5, dur + .05);
+  }
+  function crackle(a) { // chiado de vinil bem baixinho
+    const len = a.sampleRate * 3, b = a.createBuffer(1, len, a.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * .08 + (Math.random() < .0006 ? (Math.random() - .5) * 1.6 : 0);
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = b; s.loop = true; f.type = 'highpass'; f.frequency.value = 1200; g.gain.value = .05;
+    s.connect(f).connect(g).connect(bus); s.start(); return s;
+  }
+  function play(a, s, t) {
+    const bar = Math.floor(s / 16) % 4, b = s % 16, ch = PROG[bar];
+    if (b === 0) ch.v.forEach((m, i) => keys(a, m, t + i * .012, S16 * 13, .9));
+    if (b === 11) ch.v.slice(1).forEach((m, i) => keys(a, m, t + i * .01, S16 * 4, .45));
+    if (b === 0) bass(a, ch.root, t, S16 * 5);
+    if (b === 6) bass(a, ch.root + 7, t, S16 * 2, .6);
+    if (b === 10) bass(a, ch.root + 12, t, S16 * 3, .7);
+    if (b === 14) bass(a, ch.root + 10, t, S16 * 2, .5);
+    if (b === 0 || b === 10) kick(a, t, b ? .7 : 1);
+    if (b === 7 && bar % 2) kick(a, t, .45);
+    if (b === 4 || b === 12) hit(a, t, { f: 1500, q: .7, peak: .05, dur: .16 });
+    if (b % 2 === 0) hit(a, t, { f: 8000, type: 'highpass', q: .5, peak: b % 4 ? .012 : .02, dur: .045 });
+    // melodia curta, de vez em quando
+    if ((s >> 6) % 2 === 1 && (b === 8 || b === 12 || b === 14)) {
+      const m = ch.mel[(b / 2) % ch.mel.length | 0]; if (m) keys(a, m + 12, t, S16 * 3, .55);
+    }
+  }
+  function sched() {
+    const a = AC; if (!a || !on) return;
+    while (nextT < a.currentTime + .4) {
+      play(a, step, nextT);
+      nextT += step % 2 === 0 ? S16 * 1.18 : S16 * .82; // swing
+      step = (step + 1) % 128;
+    }
+  }
+  return {
+    start() {
+      const a = ac(); if (!a || on) return; on = true;
+      bus = a.createGain(); bus.gain.value = 0.0001;
+      const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; lp.Q.value = .4;
+      bus.connect(lp).connect(a.destination);
+      bus.gain.setTargetAtTime(VOL, a.currentTime, .9);
+      nextT = a.currentTime + .15; step = 0;
+      crack = crackle(a);
+      clearInterval(timer); timer = setInterval(sched, 90); sched();
+    },
+    stop() {
+      if (!on) return; on = false; clearInterval(timer);
+      const a = AC, b = bus, c = crack;
+      try { b.gain.cancelScheduledValues(a.currentTime); b.gain.setTargetAtTime(0.0001, a.currentTime, .25); } catch (e) {}
+      setTimeout(() => { try { c.stop(); b.disconnect(); } catch (e) {} }, 1500);
+    },
+    duck(sec = 2.2) {
+      if (!on) return; const t = AC.currentTime;
+      try { bus.gain.cancelScheduledValues(t); bus.gain.setTargetAtTime(VOL * .3, t, .06); bus.gain.setTargetAtTime(VOL, t + sec, .7); } catch (e) {}
+    },
+    get on() { return on; },
+  };
+})();
+const wantMusic = () => !S.muted && opts().music !== false;
+function syncMusic() { if (wantMusic() && document.visibilityState === 'visible') MUSIC.start(); else MUSIC.stop(); }
+document.addEventListener('pointerdown', () => { if (wantMusic() && !MUSIC.on) MUSIC.start(); }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (AC) syncMusic(); });
 
 /* ---------- TECLADO (iPhone) ---------- */
 if (window.visualViewport) {
