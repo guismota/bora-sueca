@@ -4,7 +4,7 @@
   --st:env(safe-area-inset-top,0px); --sb:env(safe-area-inset-bottom,0px);
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;background:var(--navy);overflow:hidden;overscroll-behavior:none}
+html,body{height:100%;background:#0b1757;overflow:hidden;overscroll-behavior:none}
 body{color:var(--cream);font-family:Rubik,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 input,textarea{font:inherit;-webkit-user-select:text;user-select:text}
@@ -12,6 +12,8 @@ input,textarea{font:inherit;-webkit-user-select:text;user-select:text}
 .px{font-family:'Bungee',Rubik,sans-serif}
 
 #app{position:fixed;inset:0;overflow:hidden}
+/* app instalado no iPhone: ocupa a tela inteira, sem sobra embaixo */
+
 #app.shake{animation:shake .38s cubic-bezier(.36,.07,.19,.97)}
 @keyframes shake{
   10%,90%{transform:translate(-2px,1px) rotate(-.4deg)}
@@ -38,7 +40,15 @@ input,textarea{font:inherit;-webkit-user-select:text;user-select:text}
 /* ===== TELAS ===== */
 .screen{position:absolute;inset:0;z-index:2;display:none;flex-direction:column;
   padding:calc(var(--st) + 16px) 22px calc(var(--sb) + 28px)}
-.screen.active{display:flex;animation:enter .28s ease-out}
+/* telas: entra com mola, sai mais rápido */
+.screen.active{display:flex;animation:enterR .34s cubic-bezier(.34,1.3,.64,1)}
+.screen.active.from-left{animation-name:enterL}
+.screen.leaving{display:flex;pointer-events:none;z-index:1;animation:leaveL .17s cubic-bezier(.4,0,1,1) forwards}
+.screen.leaving.to-right{animation-name:leaveR}
+@keyframes enterR{from{opacity:0;transform:translateX(36px) scale(.98)}}
+@keyframes enterL{from{opacity:0;transform:translateX(-36px) scale(.98)}}
+@keyframes leaveL{to{opacity:0;transform:translateX(-28px) scale(.98)}}
+@keyframes leaveR{to{opacity:0;transform:translateX(28px) scale(.98)}}
 @keyframes enter{from{opacity:0;transform:translateY(14px) scale(.98)}}
 .top{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin-bottom:8px}
 .top-icons{display:flex;gap:8px}
@@ -163,7 +173,7 @@ input,textarea{font:inherit;-webkit-user-select:text;user-select:text}
 }
 .flipper .face,.flipper .back{backface-visibility:hidden;-webkit-backface-visibility:hidden}
 .flipper .back{inset:0;transform:rotateY(180deg)}
-.face{width:var(--cw);min-height:calc(var(--cw)*1.4);display:flex;flex-direction:column;align-items:center;padding:calc(var(--cw)*.12) 16px calc(var(--cw)*.2)}
+.face{width:var(--cw);min-height:var(--ch,calc(var(--cw)*1.4));justify-content:center;display:flex;flex-direction:column;align-items:center;padding:calc(var(--cw)*.12) 16px calc(var(--cw)*.2)}
 .face .corner{font-size:calc(var(--cw)*.085)}
 .face .big{font-family:'Bungee';font-weight:400;font-size:calc(var(--cw)*.24);line-height:1;text-shadow:0 5px 0 rgba(10,15,46,.13)}
 .face .band{font-family:'Bungee';font-weight:400;background:var(--blue);color:var(--yellow);font-size:calc(var(--cw)*.075);
@@ -346,8 +356,12 @@ textarea.field{resize:none;font-weight:500;line-height:1.4;-webkit-user-select:t
 .dbl{position:absolute;top:-20px;left:-10px;z-index:5;font-family:'Bungee';font-size:16px;background:var(--blue2);color:#fff;border:3px solid var(--ink);
   border-radius:10px;padding:6px 10px;box-shadow:0 5px 0 var(--ink);transform:rotate(-8deg);animation:jiggle2 .5s ease-in-out infinite alternate}
 @keyframes jiggle2{to{transform:rotate(-3deg) scale(1.08)}}
-#cardLayer.caos{background:repeating-linear-gradient(-45deg,rgba(255,58,58,.22) 0 26px,rgba(4,7,25,.9) 26px 52px),rgba(4,7,25,.9);animation:caosbg .9s linear infinite}
-@keyframes caosbg{to{background-position:74px 0}}
+#cardLayer.caos{background:#050817;-webkit-backdrop-filter:none;backdrop-filter:none;overflow:hidden}
+#cardLayer.caos::before{content:'';position:absolute;top:-80px;left:-80px;right:-80px;bottom:-80px;z-index:-1;pointer-events:none;
+  background:linear-gradient(-45deg,rgba(255,58,58,.28) 25%,transparent 25%,transparent 50%,rgba(255,58,58,.28) 50%,rgba(255,58,58,.28) 75%,transparent 75%);
+  background-size:72px 72px;will-change:transform;animation:caosbg .9s linear infinite}
+@keyframes caosbg{to{transform:translate3d(72px,0,0)}}
+#cardLayer.caos>*{position:relative;z-index:1}
 .chaos{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px;padding:0 10px}
 .ch-warn{font-family:'Bungee';font-size:16px;color:var(--ink);background:var(--yellow);border:3px solid var(--ink);border-radius:10px;padding:6px 14px;
   box-shadow:0 4px 0 var(--ink);animation:blink .4s steps(2) infinite}
@@ -364,3 +378,80 @@ textarea.field{resize:none;font-weight:500;line-height:1.4;-webkit-user-select:t
 .logo,.inst-logo{display:flex;flex-direction:column;align-items:center;line-height:1}
 .bora{font-size:.3em;color:#fff;background:var(--red);border:3px solid var(--ink);border-radius:10px;padding:5px 12px 3px;letter-spacing:3px;
   text-shadow:none;box-shadow:0 4px 0 var(--ink);transform:rotate(4deg);margin-bottom:6px}
+.strip-hint{font-size:10px;font-weight:700;color:var(--sky);opacity:.55;text-align:center;margin-bottom:2px;letter-spacing:.3px}
+.pl{cursor:pointer;transition:transform .12s}
+.pl:active{transform:scale(.9)}
+
+/* ===== FEEDBACK DE TOQUE ===== */
+:root{--spring:cubic-bezier(.34,1.56,.64,1)}
+.btn{transition:transform .22s var(--spring),box-shadow .12s,filter .15s}
+.btn:active{transition-duration:.05s}
+.icon,.chip,.pbtn,.who-bar,.g-btn,.mini,.edit,.gtag,.count,.linkbtn{transition:transform .25s var(--spring),background-color .15s,border-color .15s}
+.icon:active,.chip:active,.pbtn:active,.who-bar:active,.g-btn:active,.mini:active,.edit:active,.gtag:active,.count:active{transform:scale(.9);transition-duration:.06s}
+.pbtn.on{animation:pick .32s var(--spring)}
+@keyframes pick{0%{transform:scale(.85)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+.pbtn i{animation:pick .3s var(--spring)}
+.deck{transition:transform .25s var(--spring)}
+.deck:active{transform:scale(.93) rotate(-2deg);animation-play-state:paused}
+.turn-name.swap{animation:swapIn .45s var(--spring)}
+@keyframes swapIn{0%{opacity:0;transform:translateY(18px) scale(.8) rotate(-4deg)}100%{opacity:1;transform:none}}
+@keyframes chipIn{from{opacity:0;transform:scale(.6)}}
+.prow{animation:chipIn .3s var(--spring) both}
+.rg,.hrow,.rrow{animation:rise .35s cubic-bezier(.2,.9,.3,1) both}
+.rg:nth-child(2),.rrow:nth-child(2){animation-delay:.03s}.rg:nth-child(3),.rrow:nth-child(3){animation-delay:.06s}
+.rg:nth-child(4),.rrow:nth-child(4){animation-delay:.09s}.rg:nth-child(n+5),.rrow:nth-child(n+5){animation-delay:.12s}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+/* gaveta sai mais rápido que entra */
+#sheet.closing .sheet-box{animation:sheetOut .17s cubic-bezier(.4,0,1,1) forwards}
+#sheet.closing .sheet-bg{animation:fadeOut .17s forwards}
+#sheet .sheet-bg{animation:fadeIn .2s}
+@keyframes sheetOut{to{transform:translateY(100%)}}
+@keyframes fadeOut{to{opacity:0}}
+@keyframes fadeIn{from{opacity:0}}
+/* carta sai voando */
+#cardLayer{animation:fadeIn .18s}
+#cardLayer.leaving{animation:fadeOut .23s forwards;pointer-events:none}
+#cardLayer.leaving .flip{animation:cardOut .23s cubic-bezier(.4,0,1,1) forwards}
+#cardLayer.leaving .actions{animation:fadeOut .12s forwards}
+@keyframes cardOut{to{transform:translate(-60%,-30px) rotate(-22deg) scale(.7);opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+}
+
+/* ===== CRONÔMETRO ===== */
+.timer{position:relative;width:132px;height:132px;align-self:center;display:grid;place-items:center}
+.timer svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.timer circle{fill:none;stroke-width:9}
+.tr-bg{stroke:rgba(255,255,255,.12)}
+.tr{stroke:var(--yellow);stroke-linecap:round;transition:stroke .2s}
+.tr.hot{stroke:var(--red)}
+.tn{font-family:'Bungee';font-size:52px;color:#fff;text-shadow:0 4px 0 var(--ink);line-height:1}
+.tc{position:absolute;bottom:-20px;font-size:12px;font-weight:700;color:var(--sky);white-space:nowrap}
+.timer.kick{animation:pick .3s var(--spring)}
+.big-tap{padding:18px 0!important;font-size:24px!important;margin-top:20px}
+.timer-start{margin-bottom:2px}
+.timeout{position:absolute;inset:0;z-index:89;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;
+  background:rgba(255,58,58,.55);animation:fadeOut .4s .9s forwards}
+.timeout b{font-family:'Bungee';font-weight:400;font-size:72px;color:#fff;text-shadow:0 6px 0 var(--ink);animation:pop .4s var(--spring)}
+.timeout span{font-family:'Bungee';font-size:22px;color:var(--yellow);text-shadow:0 3px 0 var(--ink)}
+
+/* ===== CONQUISTA ===== */
+.ach{position:absolute;left:14px;right:14px;top:calc(var(--st) + 12px);z-index:92;display:flex;gap:12px;align-items:center;
+  background:linear-gradient(100deg,#ffcc2e,#ffe27a 50%,#ffcc2e);color:var(--ink);border:3px solid var(--ink);border-radius:14px;
+  padding:10px 14px;box-shadow:0 6px 0 var(--ink),0 10px 30px rgba(0,0,0,.5);animation:achIn .5s var(--spring)}
+.ach.out{animation:achOut .28s cubic-bezier(.4,0,1,1) forwards}
+@keyframes achIn{from{transform:translateY(-140%) scale(.9)}}
+@keyframes achOut{to{transform:translateY(-140%);opacity:0}}
+.ach-ic{flex:0 0 46px;height:46px;border-radius:12px;background:var(--ink);color:var(--yellow);display:grid;place-items:center;font-size:26px;
+  animation:spin 1s var(--spring)}
+@keyframes spin{from{transform:rotate(-180deg) scale(.4)}}
+.ach small{display:block;font-size:10px;font-weight:900;opacity:.7;letter-spacing:.5px}
+.ach b{display:block;font-family:'Bungee';font-weight:400;font-size:20px;line-height:1.1}
+.ach em{display:block;font-style:normal;font-size:12px;font-weight:700;opacity:.75}
+#cardLayer .flip{transition:transform .35s var(--spring),margin .35s var(--spring)}
+#cardLayer.timing .flip{transform:scale(.58);transform-origin:top center;margin-bottom:calc(var(--ch) * -.42 - 10px)}
+#cardLayer.timing .stamp{opacity:0}
+
+.sheet-box{bottom:var(--kb,0px);transition:bottom .2s ease-out}
+html.ios-app,html.ios-app body{height:var(--appH,100vh)}
+html.ios-app #app{bottom:auto;height:var(--appH,100vh)}

@@ -1,5 +1,5 @@
 // Offline: guarda o app e as fontes no celular.
-const V = 'bora-sueca-v6';
+const V = 'bora-sueca-v8';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
@@ -22,7 +22,7 @@ self.addEventListener('fetch', e => {
     // Fontes: usa a guardada direto.
     if (isFont && hit) return hit;
     // App: tenta a versão nova (até 2,5s); sem internet, usa a guardada.
-    const net = fetch(req).then(r => {
+    const net = fetch(req, isFont ? {} : { cache: 'no-cache' }).then(r => {
       if (r && (r.ok || r.type === 'opaque')) c.put(req, r.clone());
       return r;
     });

@@ -18,7 +18,7 @@ const CARDS = {
   6:  { title: 'CS COMPOSTO', kind: 'cs', band: 'r', text: 'A partir de agora ninguém fala palavra que começa com <b>C</b> ou <b>S</b>, nem palavra composta. Errou: <b>bebe</b>.', note: 'Modo extremo: proibido qualquer palavra que TENHA C ou S. "massa", "cansado"…' },
   7:  { title: 'JOGO DO PI', kind: 'game', text: 'Contem em voz alta. Múltiplo de 3, ou número que começa/termina com 3 → fala <b>"PI"</b>. Errou ou demorou: <b>bebe</b>.', note: 'Quem puxou pode trocar o 3 pelo 4.' },
   8:  { title: 'REGRA GERAL', kind: 'rule', band: 'y', text: 'Cria uma regra pra todo mundo. Vale até sair outro 8. Quebrou: <b>bebe</b>.', note: 'Ex: "não pode falar shot", "quem bebe dança antes".' },
-  9:  { title: 'CONTINÊNCIA', kind: 'nine', text: 'Guarda essa carta. Quando quiser, mão na testa, bem discreto. O último a imitar <b>bebe</b>.', note: 'Quando usar, toca no chip 9 lá em cima.' },
+  9:  { title: 'CONTINÊNCIA', kind: 'nine', text: 'Guarda essa carta. Quando quiser, mão na testa, bem discreto. O último a imitar <b>bebe</b>.', note: 'É segredo: o app não mostra quem guardou. O último a imitar marca em ALGUÉM BEBEU.' },
   10: { title: 'PUTINHA', kind: 'pet', band: 'r', text: 'Escolhe sua putinha e dá um nome novo. Chamou pelo nome real: <b>bebe</b>. Cafetão bebeu, putinha bebe junto.', note: 'Virou putinha da própria putinha? Os dois tomam 2 sempre que um beber.' },
   J:  { title: 'VALETE', kind: 'left', text: 'Quem tá à sua <b>esquerda</b> bebe.' },
   Q:  { title: 'DAMA', kind: 'women', band: 'r', text: '<b>Todas as mulheres</b> bebem.' },
@@ -63,7 +63,7 @@ const leftOf = id => { const i = S.players.findIndex(p => p.id === id); return S
 let AC;
 function ac() {
   if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } }
-  if (AC.state === 'suspended') AC.resume();
+  if (AC.state !== 'running') { try { AC.resume(); } catch (e) {} }
   return AC;
 }
 function tone(f, dur, { type = 'square', vol = .06, at = 0, to = 0 } = {}) {
@@ -97,7 +97,7 @@ function shake() { const a = $('#app'); a.classList.remove('shake'); void a.offs
 /* ================= PARTÍCULAS ================= */
 const cv = $('#fx'), cx = cv.getContext('2d');
 let parts = [], raf = 0;
-function sizeFx() { const r = devicePixelRatio || 1; cv.width = innerWidth * r; cv.height = innerHeight * r; cx.setTransform(r, 0, 0, r, 0, 0); }
+function sizeFx() { const r = devicePixelRatio || 1, h = Math.max(innerHeight, $("#app").clientHeight); cv.width = innerWidth * r; cv.height = h * r; cx.setTransform(r, 0, 0, r, 0, 0); }
 sizeFx(); addEventListener('resize', sizeFx);
 const COLORS = ['#ffcc2e', '#ff3a3a', '#fff5dc', '#7fb2ff', '#2a5cff'];
 function burst(x, y, n = 40, power = 9) {
@@ -124,9 +124,17 @@ const centerOf = el => { const r = el.getBoundingClientRect(); return [r.left + 
 let screen = 'home', prev = [];
 function go(id, push = true) {
   if (typeof rTimer !== 'undefined') clearTimeout(rTimer);
+  if (id !== 'mesa' && typeof wl !== 'undefined' && wl) { try { wl.release(); } catch (e) {} wl = null; }
   if (push && id !== screen) prev.push(screen);
+  const old = $('#' + screen);
+  const backward = !push;
+  if (old && screen !== id && old.classList.contains('active')) {
+    old.classList.remove('active'); old.classList.add('leaving', backward ? 'to-right' : 'to-left');
+    setTimeout(() => old.classList.remove('leaving', 'to-right', 'to-left'), 170);
+  }
   screen = id;
-  $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+  $$('.screen').forEach(s => { if (s.id !== id) s.classList.remove('active', 'from-left'); });
+  const nw = $('#' + id); nw.classList.toggle('from-left', backward); nw.classList.add('active');
   (render[id] || (() => {}))();
 }
 function back() { go(prev.pop() || 'home', false); }
@@ -153,8 +161,14 @@ $('#btnPlay').onclick = () => {
 /* ---------- INSTALAR (iPhone) ---------- */
 const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isInstalled = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+if (navigator.standalone === true) {
+  // iOS instalado: a altura da janela vem menor que a tela (some a barra de status). Usa a tela inteira.
+  const fixH = () => { const sh = Math.round((window.screen && window.screen.height) || 0); const h = Math.max(innerHeight, sh) || innerHeight; document.documentElement.style.setProperty('--appH', h + 'px'); };
+  document.documentElement.classList.add('ios-app'); fixH();
+  addEventListener('resize', fixH); addEventListener('orientationchange', () => setTimeout(fixH, 300));
+}
 const needsInstall = isIOS && !isInstalled;
-$('#btnSkipInstall').onclick = () => { sfx.tap(); prev = []; go('home', false); };
+$('#btnSkipInstall').onclick = () => { sfx.tap(); if (prev.length) back(); else go('home', false); };
 
 /* ---------- TUTORIAL ---------- */
 let tutThen = null;
@@ -175,11 +189,12 @@ $('#btnTutNext').onclick = () => {
   if (tutThen) { const t = tutThen; tutThen = null; go(t); } else back();
 };
 $('#btnNew').onclick = () => {
-  confirmSheet('NOVO JOGO?', 'Zera placar e regras. A roda continua.', 'ZERAR', () => { resetGame(); go('roda'); });
+  confirmSheet('NOVO JOGO?', 'Apaga os shots, as regras do 6 e do 8, as putinhas, as conquistas e a retrospectiva. Os nomes da roda e as cartas que vocês editaram ficam. Não dá pra desfazer.', 'COMEÇAR DO ZERO', () => { resetGame(); go('roda'); });
 };
 function resetGame() {
+  undoStack.length = 0;
   S.players.forEach(p => p.shots = 0);
-  Object.assign(S, { turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, hist: [], stats: null, streak: {}, startedAt: null, dir: 1, lastChaos: false });
+  Object.assign(S, { turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, hist: [], stats: null, streak: {}, startedAt: null, dir: 1, chaosIn: 4 + rand(13), ach: {}, dry: {} });
   save();
 }
 
@@ -200,26 +215,46 @@ $('#rodaList').addEventListener('input', e => {
   if (!e.target.matches('[data-name]')) return;
   const p = P(e.target.closest('.prow').dataset.id); p.name = e.target.value.trim() || p.name; save();
 });
+$('#rodaList').addEventListener('focusout', e => {
+  if (!e.target.matches('[data-name]')) return;
+  const p = P(e.target.closest('.prow').dataset.id); if (p) e.target.value = p.name;
+});
 $('#rodaList').addEventListener('click', e => {
   const row = e.target.closest('.prow'); if (!row) return;
   const i = S.players.findIndex(p => p.id === row.dataset.id), p = S.players[i];
   if (e.target.closest('[data-g]')) { p.g = p.g === 'f' ? 'm' : 'f'; sfx.tap(); }
-  else if (e.target.closest('[data-up]') && i > 0) { [S.players[i - 1], S.players[i]] = [S.players[i], S.players[i - 1]]; sfx.tap(); }
-  else if (e.target.closest('[data-del]')) { removePlayer(p.id); sfx.bad(); }
+  else if (e.target.closest('[data-up]') && i > 0) {
+    const turnId = S.players.length ? cur().id : null;
+    [S.players[i - 1], S.players[i]] = [S.players[i], S.players[i - 1]]; sfx.tap();
+    if (turnId) S.turn = Math.max(0, S.players.findIndex(x => x.id === turnId));
+  }
+  else if (e.target.closest('[data-del]')) {
+    const doIt = () => { snap(); removePlayer(p.id); sfx.bad(); save(); render.roda(); };
+    if (S.started && (p.shots > 0 || S.cards > 0)) {
+      confirmSheet('TIRAR ' + p.name.toUpperCase() + '?', `${p.shots} shots, putinhas e conquistas de ${p.name} somem do jogo. Dá pra voltar com ↶ na mesa.`, 'TIRAR', doIt);
+      return;
+    }
+    doIt(); return;
+  }
   else return;
   save(); render.roda();
 });
 function removePlayer(id) {
   const i = S.players.findIndex(p => p.id === id);
+  const n = S.players.length;
   S.players.splice(i, 1);
   if (i < S.turn) S.turn--;
-  if (S.turn >= S.players.length) S.turn = 0;
+  else if (i === S.turn && (S.dir || 1) < 0) S.turn = (i - 1 + n) % n > i ? (i - 1 + n) % n - 1 : (i - 1 + n) % n;
+  if (S.turn >= S.players.length || S.turn < 0) S.turn = 0;
   S.nines = S.nines.filter(x => x !== id);
   S.pets = S.pets.filter(x => x.pet !== id && x.pimp !== id);
 }
+let lastG = null;
 function addPlayer(g) {
   const inp = $('#addName'), name = inp.value.trim();
   if (!name) { inp.focus(); return; }
+  if (S.players.some(p => p.name.toLowerCase() === name.toLowerCase())) { toast('Já tem ' + name + '. Põe um apelido'); inp.focus(); return; }
+  lastG = g;
   S.players.push({ id: uid(), name, g, shots: 0 });
   inp.value = ''; save(); render.roda(); sfx.coin(0); buzz(15);
   const L = $('#rodaList'); L.scrollTop = L.scrollHeight;
@@ -227,7 +262,7 @@ function addPlayer(g) {
 }
 $$('[data-addg]').forEach(b => b.onclick = () => addPlayer(b.dataset.addg));
 $('#addName').addEventListener('keydown', e => {
-  if (e.key === 'Enter') { e.preventDefault(); if ($('#addName').value.trim()) { $('#addName').blur(); toast('Toca em ♀ ou ♂ pra adicionar'); } }
+  if (e.key === 'Enter') { e.preventDefault(); if ($('#addName').value.trim()) { if (lastG) addPlayer(lastG); else { $('#addName').blur(); toast('Toca em ♀ ou ♂ pra adicionar'); } } }
 });
 $('#btnStart').onclick = () => {
   if (S.players.length < 2) return;
@@ -242,7 +277,9 @@ render.mesa = () => {
   if (S.players.length < 2) { go('roda', false); return; }
   $('#cardCount').textContent = 'CARTA ' + S.cards + ' ▾';
   keepAwake();
-  $('#turnName').textContent = dname(cur().id);
+  $('.vez').textContent = (S.dir || 1) < 0 ? 'VEZ DE · ↺ RODA INVERTIDA' : 'VEZ DE';
+  const tn = $('#turnName'), nm = dname(cur().id);
+  if (tn.textContent !== nm) { tn.textContent = nm; tn.classList.remove('swap'); void tn.offsetWidth; tn.classList.add('swap'); }
   $('#btnMute').classList.toggle('off', S.muted);
   $('#btnMute').textContent = S.muted ? '✕' : '♪';
   renderChips(); renderStrip();
@@ -252,7 +289,6 @@ function renderChips() {
   if (S.r8) c.push(`<button class="chip y" data-chip="r8"><b>8</b>${esc(S.r8)}</button>`);
   if (S.cs) c.push(`<button class="chip" data-chip="cs"><b>6</b>CS Composto</button>`);
   S.pets.forEach((x, i) => c.push(`<button class="chip r" data-chip="pet" data-i="${i}"><b>10</b>${esc(P(x.pet).name)} é "${esc(x.nick)}" · de ${esc(dname(x.pimp))}</button>`));
-  S.nines.forEach((id, i) => c.push(`<button class="chip" data-chip="nine" data-i="${i}"><b>9</b>${esc(dname(id))} tá guardando</button>`));
   $('#chips').innerHTML = c.join('') || '<span class="chip empty">Nenhuma regra ativa</span>';
 }
 function renderStrip() {
@@ -299,8 +335,8 @@ $('#btnMenu').onclick = () => {
       const m = e.target.closest('[data-m]'); if (!m) return; closeSheet(); sfx.tap();
       const v = m.dataset.m;
       if (v === 'jokers' || v === 'chaos') { opts()[v] = !opts()[v]; save(); toast((v === 'jokers' ? 'CORINGAS ' : 'CAOS ') + (opts()[v] ? 'LIGADO' : 'DESLIGADO')); $('#btnMenu').click(); return; }
-      if (v === 'novo') confirmSheet('NOVO JOGO?', 'Zera placar e regras. A roda continua.', 'ZERAR', () => { resetGame(); go('roda'); });
-      else if (v === 'home') { prev = []; go('home', false); }
+      if (v === 'novo') confirmSheet('NOVO JOGO?', 'Apaga os shots, as regras do 6 e do 8, as putinhas, as conquistas e a retrospectiva. Os nomes da roda e as cartas que vocês editaram ficam. Não dá pra desfazer.', 'COMEÇAR DO ZERO', () => { resetGame(); go('roda'); });
+      else if (v === 'home') confirmSheet('VOLTAR PRO INÍCIO?', 'O jogo fica salvo do jeito que tá. Depois é só tocar em CONTINUAR.', 'VOLTAR', () => { prev = []; go('home', false); });
       else go(v);
     };
   });
@@ -309,16 +345,27 @@ $('#btnDrank').onclick = () => { sfx.tap(); drinkSheet({ title: 'QUEM BEBEU?', s
 
 /* ---------- DESFAZER ---------- */
 const undoStack = [];
+const KEEP = ['muted', 'custom', 'opts', 'tutSeen'];
 function snap() {
-  const c = JSON.parse(JSON.stringify(S)); delete c.muted;
+  const c = JSON.parse(JSON.stringify(S)); KEEP.forEach(k => delete c[k]);
   undoStack.push(JSON.stringify(c)); if (undoStack.length > 25) undoStack.shift();
 }
 function undo() {
   if (!undoStack.length) { toast('Nada pra desfazer'); return; }
-  const muted = S.muted;
-  S = Object.assign(fresh(), JSON.parse(undoStack.pop()), { muted });
-  save(); render.mesa(); sfx.swoosh(); buzz(20); toast('DESFEITO ↶');
+  const keep = {}; KEEP.forEach(k => keep[k] = S[k]);
+  const before = S.cards, h = (S.hist || [])[0];
+  S = Object.assign(fresh(), JSON.parse(undoStack.pop()), keep);
+  save(); render.mesa(); sfx.swoosh(); buzz(20);
+  toast(S.cards < before && h ? `↶ Voltou: carta ${(CARDS[h.r] && CARDS[h.r].glyph) || h.r} de ${h.by}` : '↶ Voltou o último shot');
 }
+$('#strip').addEventListener('click', e => {
+  const el = e.target.closest('.pl'); if (!el || !P(el.dataset.id)) return;
+  snap();
+  const t = chain({ [el.dataset.id]: 1 }).total;
+  giveShots(t);
+  const extra = Object.keys(t).length - 1;
+  toast(`${dname(el.dataset.id)} +1${extra ? ' (+ putinha)' : ''} · ↶ desfaz`);
+});
 $('#btnUndo').onclick = () => { sfx.tap(); undo(); };
 
 /* ---------- TELA SEMPRE ACESA ---------- */
@@ -380,8 +427,10 @@ $('#deck').onclick = () => {
   const suit = joker ? { s: '★', red: false } : SUITS[rand(4)];
   S.cards++; bumpStat(stats().ranks, rank);
   S.hist = [{ r: rank, s: suit.s, red: suit.red, by: dname(cur().id) }, ...(S.hist || [])].slice(0, 30);
-  const chaos = o.chaos && !S.lastChaos && rand(12) === 0;
-  S.lastChaos = chaos;
+  if (typeof S.chaosIn !== 'number') S.chaosIn = 4 + rand(13);
+  S.chaosIn--;
+  const chaos = o.chaos && S.chaosIn <= 0;
+  if (S.chaosIn <= 0) S.chaosIn = 4 + rand(13);
   save();
   if (chaos) showChaos(CHAOS[rand(CHAOS.length)], cur().id, () => showCard(rank, suit, cur().id));
   else showCard(rank, suit, cur().id);
@@ -398,6 +447,7 @@ function showChaos(ev, drawer, cont) {
       <div class="ch-text">${ev.text}</div>
     </div>
     <div class="actions" id="acts"></div>`;
+  clearTimeout(layerT); L.classList.remove('leaving', 'timing');
   L.classList.add('open', 'caos');
   sfx.bad(); setTimeout(() => sfx.reveal(), 200); buzz([60, 40, 60, 40, 200]); shake();
   setTimeout(() => { burst(innerWidth / 2, innerHeight * .35, 60, 12); shake(); }, 300);
@@ -428,9 +478,10 @@ function showChaos(ev, drawer, cont) {
   else if (ev.id === 'saint') { const low = [...S.players].sort((a, b) => a.shots - b.shots)[0]; drinks(low ? { [low.id]: 2 } : {}); }
 }
 
-function cardWidth() {
-  const h = innerHeight - 260;
-  return Math.round(Math.min(innerWidth * .86, 380, h / 1.4));
+function cardSize() {
+  const h = innerHeight - 225;
+  const w = Math.round(Math.min(innerWidth * .92, 430, h / 1.35));
+  return { w, h: Math.round(Math.min(h, w * 1.6)) };
 }
 
 function sheetInput({ title, sub = '', html, okLabel, onOk }) {
@@ -438,6 +489,7 @@ function sheetInput({ title, sub = '', html, okLabel, onOk }) {
     <div class="row2"><button class="btn blue small" data-c>VOLTAR</button><button class="btn yellow small" data-v>${okLabel}</button></div>`, box => {
     $('[data-c]', box).onclick = () => { sfx.tap(); closeSheet(); };
     $('[data-v]', box).onclick = () => onOk(box);
+    $$('[data-enter]', box).forEach(f => f.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); onOk(box); } }));
     const f = $('input', box); if (f && !$('.pgrid', box)) setTimeout(() => f.focus(), 250);
   });
 }
@@ -446,12 +498,12 @@ function showCard(rank, suit, drawer) {
   const C = { ...card(rank) }, L = $('#cardLayer');
   if (C.kind === 'likely') C.text = `Quem aqui é mais provável de <b>${esc(LIKELY[rand(LIKELY.length)])}</b>?`;
   if (C.kind === 'truth') C.text = `<b>${esc(dname(drawer))}</b>: ${esc(TRUTHS[rand(TRUTHS.length)])}`;
-  const cw = cardWidth();
+  const { w: cw, h: ch } = cardSize();
   const col = suit.red ? 'red-s' : '';
   const z = zoe(C.kind), lol = LAUGH.includes(C.kind);
   L.innerHTML = `
     <div class="who">${esc(dname(drawer))} tirou</div>
-    <div class="flip" style="--cw:${cw}px">
+    <div class="flip" style="--cw:${cw}px;--ch:${ch}px">
       <div class="flipper">
         <div class="card face">
           <div class="corner tl ${col}">${C.glyph ? '★' : rank + '<br>' + suit.s}</div>
@@ -468,6 +520,7 @@ function showCard(rank, suit, drawer) {
       ${turnDouble ? '<div class="dbl">x2 DOBRO</div>' : ''}
     </div>
     <div class="actions" id="acts"></div>`;
+  clearTimeout(layerT); L.classList.remove('leaving', 'timing');
   L.classList.add('open');
 
   if (C.kind === 'cs') S.cs = true;
@@ -517,25 +570,27 @@ function showCard(rank, suit, drawer) {
       $('#ok', A).onclick = () => {
         sfx.tap();
         openSheet(`<div class="sheet-title">DISTRIBUI ${C.n}</div><div class="sheet-sub">${esc(dname(drawer))} escolhe quem bebe.</div><div id="sdp"></div>`, box => {
-          drinkPanel($('#sdp', box), { quota: C.n, label: 'PRONTO ▸', onCancel: closeSheet, onConfirm: t => { closeSheet(); bumpStat(stats().given, drawer, sumT(t)); endTurn(t); } });
+          drinkPanel($('#sdp', box), { quota: C.n, label: 'PRONTO ▸', onCancel: closeSheet, onConfirm: t => { closeSheet(); bumpStat(stats().given, drawer, sumT(t) * (turnDouble ? 2 : 1)); endTurn(t); } });
         });
       };
       break;
     case 'game': case 'cs': case 'nine':
       A.innerHTML = C.kind === 'nine'
         ? `<button class="btn yellow" id="nx">GUARDEI ▸</button>`
-        : `<div class="row2"><button class="btn red small" id="err">QUEM ERROU?</button><button class="btn yellow small" id="nx">PRÓXIMA ▸</button></div>`;
+        : `<button class="btn blue small timer-start" id="tm">⏱ CRONÔMETRO · 5s POR PESSOA</button>
+           <div class="row2"><button class="btn red small" id="err">QUEM ERROU?</button><button class="btn yellow small" id="nx">PRÓXIMA ▸</button></div>`;
       $('#nx', A).onclick = () => { sfx.tap(); next(); };
       if ($('#err', A)) $('#err', A).onclick = () => { sfx.tap(); drinkSheet({ title: 'QUEM ERROU?', label: 'BEBEU ▸', onTurn: t => endTurn(t) }); };
+      if ($('#tm', A)) $('#tm', A).onclick = () => { sfx.tap(); startTimer(A, drawer); };
       break;
     case 'rule':
       A.innerHTML = `<div class="row2"><button class="btn blue small" id="skip">PULAR</button><button class="btn yellow small" id="ok">CRIAR REGRA ▸</button></div>`;
-      $('#skip', A).onclick = () => { sfx.tap(); next(); };
+      $('#skip', A).onclick = () => confirmSheet('PULAR O 8?', S.r8 ? `Ninguém cria regra nova. A atual continua: "${S.r8}".` : 'Ninguém cria regra dessa vez.', 'PULAR', () => next());
       $('#ok', A).onclick = () => {
         sfx.tap();
         sheetInput({
           title: 'REGRA NOVA', sub: S.r8 ? 'Troca a atual: "' + esc(S.r8) + '"' : 'Vale até sair outro 8.',
-          html: '<input class="field" id="r8" maxlength="60" placeholder="Ex: proibido falar shot" enterkeyhint="done">',
+          html: '<input class="field" id="r8" maxlength="60" placeholder="Ex: proibido falar shot" enterkeyhint="done" data-enter>',
           okLabel: 'VALENDO ▸',
           onOk: box => {
             const v = $('#r8', box).value.trim(); if (!v) { $('#r8', box).focus(); return; }
@@ -546,13 +601,13 @@ function showCard(rank, suit, drawer) {
       break;
     case 'pet':
       A.innerHTML = `<div class="row2"><button class="btn blue small" id="skip">PULAR</button><button class="btn yellow small" id="ok">ESCOLHER ▸</button></div>`;
-      $('#skip', A).onclick = () => { sfx.tap(); next(); };
+      $('#skip', A).onclick = () => confirmSheet('PULAR O 10?', 'Ninguém vira putinha dessa vez.', 'PULAR', () => next());
       $('#ok', A).onclick = () => {
         sfx.tap(); let pick = null;
         sheetInput({
           title: 'QUEM VAI SER?', sub: esc(dname(drawer)) + ' escolhe a putinha e o nome novo.',
           html: `<div class="pgrid" id="pg">${S.players.filter(p => p.id !== drawer).map(p => `<button class="pbtn" data-id="${p.id}"><span>${esc(dname(p.id))}</span></button>`).join('')}</div>
-            <input class="field" id="nk" maxlength="16" placeholder="Nome novo..." enterkeyhint="done">`,
+            <input class="field" id="nk" maxlength="16" placeholder="Nome novo..." enterkeyhint="done" data-enter>`,
           okLabel: 'FECHADO ▸',
           onOk: box => {
             const v = $('#nk', box).value.trim();
@@ -582,9 +637,66 @@ function showCard(rank, suit, drawer) {
   }
 }
 
-function endTurn(total, rulePop) {
+let layerT = 0;
+function closeLayer() {
   const L = $('#cardLayer');
-  L.classList.remove('open'); L.innerHTML = '';
+  setTimeout(() => L.classList.remove('timing'), 240);
+  L.classList.add('leaving');
+  clearTimeout(layerT);
+  layerT = setTimeout(() => { L.classList.remove('open', 'leaving', 'caos'); L.innerHTML = ''; }, 230);
+}
+/* ---------- CRONÔMETRO ---------- */
+let tmInt = 0;
+function stopTimer() { clearInterval(tmInt); tmInt = 0; }
+function startTimer(A, drawer) {
+  const LIM = 5;
+  $('#cardLayer').classList.add('timing');
+  let left = LIM, count = 0, last = Date.now();
+  A.innerHTML = `
+    <div class="timer"><svg viewBox="0 0 100 100"><circle class="tr-bg" cx="50" cy="50" r="44"/><circle class="tr" cx="50" cy="50" r="44"/></svg>
+      <div class="tn" id="tn">${LIM}</div><div class="tc" id="tc">0 falaram</div></div>
+    <button class="btn yellow shine big-tap" id="said">FALOU! ▸</button>
+    <button class="linkbtn" id="tstop">parar cronômetro</button>`;
+  const ring = $('.tr', A), C = 2 * Math.PI * 44;
+  ring.style.strokeDasharray = C;
+  const paint = () => {
+    const f = Math.max(0, left) / LIM;
+    ring.style.strokeDashoffset = C * (1 - f);
+    ring.classList.toggle('hot', left <= 2);
+    $('#tn', A).textContent = Math.ceil(Math.max(0, left));
+  };
+  paint();
+  stopTimer();
+  let lastSec = LIM;
+  tmInt = setInterval(() => {
+    const now = Date.now(); left -= (now - last) / 1000; last = now;
+    const sec = Math.ceil(left);
+    if (sec !== lastSec && sec > 0) { lastSec = sec; tone(sec <= 2 ? 1200 : 900, .05, { type: 'square', vol: .05 }); if (sec <= 2) buzz(15); }
+    paint();
+    if (left <= 0) {
+      stopTimer();
+      sfx.bad(); setTimeout(sfx.laugh, 300); buzz([80, 40, 80, 40, 200]); shake();
+      const fl = document.createElement('div'); fl.className = 'timeout'; fl.innerHTML = '<b>TRAVOU!</b><span>BEBE KKKK</span>';
+      $('#app').appendChild(fl); setTimeout(() => fl.remove(), 1300);
+      burst(innerWidth / 2, innerHeight / 2, 60, 12);
+      setTimeout(() => drinkSheet({ title: 'QUEM TRAVOU?', label: 'BEBEU ▸', onTurn: t => endTurn(t) }), 900);
+    }
+  }, 50);
+  $('#said', A).onclick = () => {
+    if (!tmInt) return;
+    count++; left = LIM; lastSec = LIM; last = Date.now();
+    sfx.coin(0); buzz(12);
+    $('#tc', A).textContent = count + (count > 1 ? ' falaram' : ' falou');
+    const t = $('.timer', A); t.classList.remove('kick'); void t.offsetWidth; t.classList.add('kick');
+    paint();
+  };
+  $('#tstop', A).onclick = () => { stopTimer(); sfx.tap(); next(); };
+  function next() { endTurn(); }
+}
+
+function endTurn(total, rulePop) {
+  stopTimer();
+  closeLayer();
   if (turnDouble && total && typeof total === 'object') { total = { ...total }; for (const k in total) total[k] *= 2; }
   turnDouble = false;
   const n0 = S.players.length;
@@ -596,6 +708,7 @@ function endTurn(total, rulePop) {
     const n = Object.keys(total).filter(k => total[k] > 0).length;
     if (hits.length) setTimeout(() => comboPop(hits), 140 * n + 350);
   }
+  checkAch(hits.length ? 2500 : 900);
   if (rulePop === true || total === true) $$('#chips .chip').forEach(c => c.classList.add('pop'));
 }
 
@@ -660,6 +773,7 @@ function drinkSheet({ title, sub = '', label, onDone, onTurn }) {
 function giveShots(total) {
   const list = Object.entries(total).filter(([id, n]) => n > 0 && P(id));
   if (!list.length) return;
+  setTimeout(() => checkAch(0), 140 * list.length + 600);
   list.forEach(([id, n]) => P(id).shots += n);
   save();
   if (screen === 'mesa') { renderStrip(); renderChips(); }
@@ -692,7 +806,8 @@ render.placar = () => {
       <div class="bar"><i style="width:${p.shots / max * 100}%;animation-delay:${i * .06}s"></i></div><span class="sc">${p.shots}</span></div>`).join('')}`;
   if (L.shots) setTimeout(() => { const [x, y] = centerOf($('.lead')); burst(x, y, 30, 8); sfx.reveal(); }, 250);
 };
-$('#btnZerar').onclick = () => confirmSheet('ZERAR PLACAR?', 'Todo mundo volta pra zero shots.', 'ZERAR', () => {
+$('#btnZerar').onclick = () => confirmSheet('ZERAR PLACAR?', 'Shots, cartas, combos, conquistas e retrospectiva voltam pro zero. As regras do 6, 8 e putinhas continuam. Dá pra voltar com ↶ na mesa.', 'ZERAR', () => {
+  S.stats = null; S.streak = {}; S.hist = []; S.ach = {}; S.dry = {}; S.startedAt = Date.now();
   snap(); S.players.forEach(p => p.shots = 0); S.cards = 0; save(); render.placar();
 });
 
@@ -704,7 +819,7 @@ render.regras = () => {
       <div style="flex:1"><h3>${esc(C.title)}${C.edited ? ' <span class="tag">editada</span>' : ''}</h3><p>${plain(C.text)}</p>${C.note ? `<small>${C.note}</small>` : ''}</div>
       <button class="edit" data-edit="${r}" aria-label="Editar">✎</button></div>`;
   }).join('') + `<h4 class="rsec">CORINGAS <small>~1 em 8 cartas</small></h4>` + ['★1', '★2'].map(r => `<div class="rg"><div class="mc">★</div><div style="flex:1"><h3>${CARDS[r].title}</h3><p>${r === '★1' ? 'Uma pergunta tipo "quem é mais provável de vomitar hoje?". Conta até 3, todo mundo aponta. O mais apontado bebe.' : 'Uma pergunta pra quem tirou. Responde a verdade ou toma 2 shots.'}</p></div></div>`).join('')
-    + `<h4 class="rsec">EVENTOS DE CAOS <small>~1 em 12 cartas</small></h4>` + CHAOS.map(e => `<div class="rg"><div class="mc r">!</div><div style="flex:1"><h3>${e.title}</h3><p>${plain(e.text)}</p></div></div>`).join('')
+    + `<h4 class="rsec">EVENTOS DE CAOS <small>a cada 4 a 16 cartas</small></h4>` + CHAOS.map(e => `<div class="rg"><div class="mc r">!</div><div style="flex:1"><h3>${e.title}</h3><p>${plain(e.text)}</p></div></div>`).join('')
     + `<p class="hint" style="margin-top:6px">Liga e desliga coringas e caos no menu ≡ da mesa. Toca no ✎ pra mudar a regra do jeito que vocês jogam.</p><div class="credit">${CREDIT}</div>`;
 };
 $('#regrasList').addEventListener('click', e => {
@@ -714,7 +829,7 @@ $('#regrasList').addEventListener('click', e => {
     <input class="field" id="et" maxlength="24" value="${esc(c.title || C.title)}">
     <textarea class="field" id="ex" rows="4" maxlength="240">${esc(c.text || plain(C.text))}</textarea>
     <div class="row2"><button class="btn blue small" data-reset>ORIGINAL</button><button class="btn yellow small" data-save>SALVAR</button></div>`, box => {
-    $('[data-reset]', box).onclick = () => { if (S.custom) delete S.custom[r]; save(); closeSheet(); render.regras(); sfx.tap(); toast('Voltou ao original'); };
+    $('[data-reset]', box).onclick = () => confirmSheet('VOLTAR AO ORIGINAL?', `O texto que vocês escreveram na carta ${r} some.`, 'VOLTAR AO ORIGINAL', () => { if (S.custom) delete S.custom[r]; save(); render.regras(); toast('Voltou ao original'); });
     $('[data-save]', box).onclick = () => {
       S.custom = S.custom || {};
       S.custom[r] = { title: $('#et', box).value.trim().toUpperCase() || C.title, text: $('#ex', box).value.trim() || plain(C.text) };
@@ -726,6 +841,8 @@ $('#regrasList').addEventListener('click', e => {
 /* ---------- PLACAR EM IMAGEM ---------- */
 async function sharePlacar() {
   sfx.tap();
+  if (!S.players.length) { toast('Sem jogadores ainda'); return; }
+  toast('Gerando imagem…');
   try { await document.fonts.ready; } catch (e) {}
   const ps = [...S.players].sort((a, b) => b.shots - a.shots);
   if (!ps.length) return;
@@ -772,8 +889,9 @@ async function sharePlacar() {
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const file = new File([blob], 'bora-sueca-placar.png', { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Placar Bora Sueca' }); } catch (e) {}
-  } else {
+    try { await navigator.share({ files: [file], title: 'Placar Bora Sueca' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'bora-sueca-placar.png'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
@@ -787,9 +905,10 @@ const sumT = t => Object.values(t || {}).reduce((a, b) => a + (b > 0 ? b : 0), 0
 
 // conta quantas cartas seguidas cada um bebeu
 function streakTurn(total) {
-  S.streak = S.streak || {};
+  S.streak = S.streak || {}; S.dry = S.dry || {};
   const hits = [];
   S.players.forEach(p => {
+    S.dry[p.id] = total && total[p.id] > 0 ? 0 : (S.dry[p.id] || 0) + 1;
     if (total && total[p.id] > 0) {
       const n = (S.streak[p.id] || 0) + 1; S.streak[p.id] = n;
       const st = stats(); if (n > (st.combo[p.id] || 0)) st.combo[p.id] = n;
@@ -798,6 +917,44 @@ function streakTurn(total) {
   });
   return hits.sort((a, b) => b[1] - a[1]);
 }
+/* ---------- CONQUISTAS ---------- */
+const ACH = [
+  { id: 'first', t: 'PRIMEIRO GOLE', d: 'Primeiro shot da noite', test: (p, st) => p.shots >= 1 && !Object.values(S.ach || {}).some(a => a.includes('first')) },
+  { id: 'f10', t: 'FÍGADO DE AÇO', d: '10 shots na noite', test: p => p.shots >= 10 },
+  { id: 'f20', t: 'LENDA VIVA', d: '20 shots na noite', test: p => p.shots >= 20 },
+  { id: 'f30', t: 'CHAMA O SAMU', d: '30 shots na noite', test: p => p.shots >= 30 },
+  { id: 'fire', t: 'EM CHAMAS', d: 'Combo x3', test: (p, st) => (st.combo[p.id] || 0) >= 3 },
+  { id: 'dry', t: 'INTOCÁVEL', d: '8 cartas seguidas sem beber', test: p => (S.dry || {})[p.id] >= 8 && S.players.length >= 3 },
+  { id: 'exec', t: 'CARRASCO', d: 'Distribuiu 6 shots', test: (p, st) => (st.given[p.id] || 0) >= 6 },
+  { id: 'pimp', t: 'CAFETÃO MASTER', d: '2 putinhas ao mesmo tempo', test: p => S.pets.filter(x => x.pimp === p.id).length >= 2 },
+  { id: 'pet2', t: 'DISPUTADO', d: 'Virou putinha 2 vezes', test: (p, st) => (st.pet[p.id] || 0) >= 2 },
+];
+let achQ = [], achBusy = false;
+function checkAch(delay = 900) {
+  if (!S.players.length) return;
+  S.ach = S.ach || {};
+  const st = stats();
+  for (const p of S.players) {
+    const have = S.ach[p.id] = S.ach[p.id] || [];
+    for (const a of ACH) if (!have.includes(a.id) && a.test(p, st)) { have.push(a.id); achQ.push([p.id, a]); }
+  }
+  save();
+  if (achQ.length && !achBusy) { achBusy = true; setTimeout(nextAch, delay); }
+}
+function nextAch() {
+  const it = achQ.shift(); if (!it) { achBusy = false; return; }
+  achBusy = true;
+  const [id, a] = it;
+  const el = document.createElement('div'); el.className = 'ach';
+  el.innerHTML = `<div class="ach-ic">★</div><div><small>CONQUISTA · ${esc(dname(id))}</small><b>${esc(a.t)}</b><em>${esc(a.d)}</em></div>`;
+  $('#app').appendChild(el);
+  [784, 988, 1175, 1568].forEach((f, i) => tone(f, .12, { at: i * .08, type: 'triangle', vol: .07 }));
+  buzz([20, 30, 20]);
+  setTimeout(() => { const r = el.getBoundingClientRect(); burst(r.left + 30, r.top + r.height / 2, 24, 6); }, 250);
+  setTimeout(() => el.classList.add('out'), 2300);
+  setTimeout(() => { el.remove(); nextAch(); }, 2600);
+}
+
 const COMBO_TXT = ['', '', 'DE NOVO KKKK', 'TÁ FREGUÊS', 'ALGUÉM SALVA', 'LENDÁRIO', 'CHAMA O SAMU'];
 function comboPop(hits) {
   if (!hits.length) return;
@@ -829,7 +986,7 @@ function retroData() {
   const sorted = [...ps].sort((a, b) => b.shots - a.shots);
   const alive = id => !!P(id);
   const out = [];
-  out.push({ k: 'A NOITE EM NÚMEROS', big: `${S.cards} cartas`, num: tot, unit: 'shots', cap: mins ? `em ${dur} de jogo. Ninguém aqui tá sóbrio.` : 'Ninguém aqui tá sóbrio.' });
+  out.push({ k: 'A NOITE EM NÚMEROS', big: `${S.cards} cartas`, num: tot, unit: 'shots', cap: !S.cards ? 'Nem começou a noite. Bora tirar carta.' : mins ? `em ${dur} de jogo. Ninguém aqui tá sóbrio.` : 'Ninguém aqui tá sóbrio.' });
   if (sorted[0] && sorted[0].shots) out.push({ k: sorted[0].g === 'f' ? 'RAINHA DO FÍGADO' : 'REI DO FÍGADO', big: dname(sorted[0].id), num: sorted[0].shots, unit: 'shots', cap: 'Amanhã não lembra de nada. A gente lembra.' });
   const g = topOf(st.given, alive);
   if (g) out.push({ k: 'O CARRASCO', big: dname(g[0]), num: g[1], unit: 'shots dados', cap: 'Distribuiu sofrimento sem dó.' });
@@ -841,6 +998,11 @@ function retroData() {
   if (pt) out.push({ k: 'PUTINHA OFICIAL', big: dname(pt[0]), num: pt[1], unit: pt[1] > 1 ? 'vezes' : 'vez', cap: 'Todo mundo quis. Ninguém respeitou.' });
   const low = [...ps].sort((a, b) => a.shots - b.shots)[0];
   if (low && sorted.length > 2 && low.shots < sorted[0].shots) out.push({ k: 'O SANTO', big: dname(low.id), num: low.shots, unit: 'shots', cap: 'Suspeito. Muito suspeito.' });
+  const achs = Object.entries(S.ach || {}).flatMap(([id, l]) => P(id) ? l.map(a => [id, a]) : []);
+  if (achs.length) {
+    const best = Object.entries(S.ach || {}).filter(([id]) => P(id)).sort((a, b) => b[1].length - a[1].length)[0];
+    out.push({ k: 'CONQUISTAS DA NOITE', big: dname(best[0]), num: achs.length, unit: 'desbloqueadas', cap: `${dname(best[0])} pegou ${best[1].length}: ${best[1].map(a => (ACH.find(x => x.id === a) || {}).t).filter(Boolean).join(', ')}.` });
+  }
   out.push({ final: true });
   return out;
 }
@@ -882,7 +1044,7 @@ $('#rnext').onclick = () => { sfx.tap(); rNext(); };
 $('#rprev').onclick = () => { sfx.tap(); rPrev(); };
 
 async function shareStory() {
-  sfx.tap();
+  sfx.tap(); toast('Gerando imagem…');
   try { await document.fonts.ready; } catch (e) {}
   const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d');
@@ -915,8 +1077,9 @@ async function shareStory() {
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const file = new File([blob], 'bora-sueca-retrospectiva.png', { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Retrospectiva Bora Sueca' }); } catch (e) {}
-  } else {
+    try { await navigator.share({ files: [file], title: 'Retrospectiva Bora Sueca' }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'bora-sueca-retrospectiva.png'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
@@ -948,8 +1111,9 @@ function offerRules(rules, fromLink) {
     ${fromLink && needsInstall ? '<div class="sheet-sub" style="opacity:.65">Tem o app instalado na tela inicial? Ele guarda as regras separado. Copia o código e cola lá em REGRAS → IMPORTAR.</div>' : ''}
     <div class="row2"><button class="btn blue small" data-no>NÃO</button><button class="btn yellow small" data-yes>USAR</button></div>
     ${fromLink && needsInstall ? '<button class="btn blue small" data-copy>COPIAR CÓDIGO</button>' : ''}`, box => {
-    $('[data-no]', box).onclick = () => { sfx.tap(); closeSheet(); };
-    $('[data-yes]', box).onclick = () => { closeSheet(); applyRules(rules); };
+    const clearHash = () => { if (location.hash) history.replaceState(null, '', location.pathname); };
+    $('[data-no]', box).onclick = () => { sfx.tap(); closeSheet(); clearHash(); };
+    $('[data-yes]', box).onclick = () => { closeSheet(); applyRules(rules); clearHash(); };
     const cp = $('[data-copy]', box);
     if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(location.hash.slice(1)); toast('CÓDIGO COPIADO'); } catch (e) { toast('Não deu pra copiar'); } };
   });
@@ -982,15 +1146,33 @@ function checkRulesLink() {
   if (!needsInstall) history.replaceState(null, '', location.pathname);
 }
 
+/* ---------- TECLADO (iPhone) ---------- */
+if (window.visualViewport) {
+  const vv = window.visualViewport;
+  const kb = () => { const h = Math.max(0, innerHeight - vv.height - vv.offsetTop); document.documentElement.style.setProperty('--kb', h + 'px'); };
+  vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb);
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && AC && AC.state !== 'running') { try { AC.resume(); } catch (e) {} } });
+
 /* ---------- SHEET / TOAST ---------- */
+let sheetT = 0;
 function openSheet(html, bind) {
   const sh = $('#sheet');
+  clearTimeout(sheetT); sh.classList.remove('closing');
   sh.innerHTML = `<div class="sheet-bg"></div><div class="sheet-box">${html}</div>`;
   sh.classList.add('open');
-  $('.sheet-bg', sh).onclick = closeSheet;
+  $('.sheet-bg', sh).onclick = () => {
+    if ($('input,textarea', sh)) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); return; }
+    closeSheet();
+  };
   bind && bind($('.sheet-box', sh));
 }
-function closeSheet() { const sh = $('#sheet'); sh.classList.remove('open'); sh.innerHTML = ''; }
+function closeSheet() {
+  const sh = $('#sheet'); if (!sh.classList.contains('open')) return;
+  sh.classList.add('closing');
+  clearTimeout(sheetT);
+  sheetT = setTimeout(() => { sh.classList.remove('open', 'closing'); sh.innerHTML = ''; }, 170);
+}
 function confirmSheet(title, msg, okLabel, onOk) {
   sfx.tap();
   openSheet(`<div class="sheet-title">${esc(title)}</div><div class="sheet-sub">${esc(msg)}</div>
@@ -1005,9 +1187,9 @@ function toast(msg) {
   if (!t) { t = document.createElement('div'); t.id = 'toast'; $('#app').appendChild(t);
     Object.assign(t.style, { position: 'absolute', left: '50%', bottom: 'calc(env(safe-area-inset-bottom,0px) + 100px)', transform: 'translateX(-50%)', zIndex: 95,
       background: 'var(--yellow)', color: 'var(--ink)', border: '3px solid var(--ink)', borderRadius: '10px', padding: '10px 14px', fontWeight: 900,
-      boxShadow: '0 4px 0 var(--ink)', whiteSpace: 'nowrap', transition: 'opacity .2s' }); }
-  t.textContent = msg; t.style.opacity = 1;
-  clearTimeout(toastT); toastT = setTimeout(() => t.style.opacity = 0, 2000);
+      boxShadow: '0 4px 0 var(--ink)', whiteSpace: 'nowrap', transition: 'opacity .18s, transform .35s cubic-bezier(.34,1.56,.64,1)', pointerEvents: 'none' }); }
+  t.textContent = msg; t.style.opacity = 1; t.style.transform = 'translateX(-50%) translateY(0) scale(1)';
+  clearTimeout(toastT); toastT = setTimeout(() => { t.style.opacity = 0; t.style.transform = 'translateX(-50%) translateY(14px) scale(.95)'; }, 2000);
 }
 
 /* ---------- INÍCIO ---------- */
