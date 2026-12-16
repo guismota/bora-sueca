@@ -1,5 +1,5 @@
 // Offline: guarda o app e as fontes no celular.
-const V = 'sueca-v3';
+const V = 'sueca-v4';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
