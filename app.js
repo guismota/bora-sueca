@@ -69,7 +69,7 @@ function ac() {
   return AC;
 }
 function tone(f, dur, { type = 'square', vol = .06, at = 0, to = 0 } = {}) {
-  if (S.muted) return; const a = ac(); if (!a) return;
+  if (!fxOn()) return; const a = ac(); if (!a) return;
   const t = a.currentTime + at, o = a.createOscillator(), g = a.createGain();
   o.type = type; o.frequency.setValueAtTime(f, t);
   if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
@@ -77,7 +77,7 @@ function tone(f, dur, { type = 'square', vol = .06, at = 0, to = 0 } = {}) {
   o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + .02);
 }
 function noise(dur = .12, vol = .08, at = 0) {
-  if (S.muted) return; const a = ac(); if (!a) return;
+  if (!fxOn()) return; const a = ac(); if (!a) return;
   const b = a.createBuffer(1, a.sampleRate * dur, a.sampleRate), d = b.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
   const s = a.createBufferSource(), g = a.createGain(), f = a.createBiquadFilter();
@@ -93,7 +93,8 @@ const sfx = {
   laugh: () => { for (let i = 0; i < 6; i++) { const f = 560 - i * 30 + (i % 2) * 70; tone(f, .07, { type: 'square', vol: .05, at: i * .11, to: f * .7 }); noise(.04, .03, i * .11); } },
   rule: () => { tone(392, .1); tone(523, .1, { at: .09 }); tone(784, .25, { at: .18, type: 'triangle', vol: .08 }); },
 };
-const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+const fxOn = () => !S.muted && (!S.opts || S.opts.sfx !== false);
+const buzz = p => { if (!fxOn()) return;  try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
 function shake() { const a = $('#app'); a.classList.remove('shake'); void a.offsetWidth; a.classList.add('shake'); }
 
 /* ================= PARTÍCULAS ================= */
@@ -126,7 +127,7 @@ const centerOf = el => { const r = el.getBoundingClientRect(); return [r.left + 
 let screen = 'home', prev = [];
 function go(id, push = true) {
   if (typeof rTimer !== 'undefined') clearTimeout(rTimer);
-  if (id !== 'mesa' && typeof wl !== 'undefined' && wl) { try { wl.release(); } catch (e) {} wl = null; }
+  if (id !== 'mesa' && id !== 'rapido' && typeof wl !== 'undefined' && wl) { try { wl.release(); } catch (e) {} wl = null; }
   if (push && id !== screen) prev.push(screen);
   const old = $('#' + screen);
   const backward = !push;
@@ -277,13 +278,10 @@ $('#btnStart').onclick = () => {
 /* ---------- MESA ---------- */
 render.mesa = () => {
   if (S.players.length < 2) { go('roda', false); return; }
-  $('#cardCount').textContent = 'CARTA ' + S.cards + ' ▾';
   keepAwake();
   $('.vez').textContent = (S.dir || 1) < 0 ? 'VEZ DE · ↺ RODA INVERTIDA' : 'VEZ DE';
   const tn = $('#turnName'), nm = dname(cur().id);
   if (tn.textContent !== nm) { tn.textContent = nm; tn.classList.remove('swap'); void tn.offsetWidth; tn.classList.add('swap'); }
-  $('#btnMute').classList.toggle('off', S.muted);
-  $('#btnMute').textContent = S.muted ? '✕' : '♪';
   renderChips(); renderStrip();
 };
 function renderChips() {
@@ -319,11 +317,11 @@ $('#chips').addEventListener('click', e => {
     });
   }
 });
-$('#btnMute').onclick = () => { S.muted = !S.muted; save(); render.mesa(); sfx.tap(); syncMusic(); toast(S.muted ? 'SOM DESLIGADO' : 'SOM LIGADO'); };
 const SWITCHES = [
   { k: 'jokers', t: 'CORINGAS', d: 'carta surpresa às vezes' },
   { k: 'chaos', t: 'CAOS', d: 'evento doido de vez em quando' },
-  { k: 'music', t: 'MÚSICA', d: 'só a trilha · o ♪ cala tudo' },
+  { k: 'music', t: 'MÚSICA', d: 'trilha lo-fi de fundo' },
+  { k: 'sfx', t: 'EFEITOS', d: 'sons das cartas e vibração' },
 ];
 $('#btnMenu').onclick = () => {
   sfx.tap();
@@ -457,12 +455,12 @@ $('#deck').onclick = () => {
 };
 function opts() {
   S.opts = S.opts || {};
-  for (const [k, v] of Object.entries({ jokers: true, chaos: true, music: true })) if (!(k in S.opts)) S.opts[k] = v;
+  for (const [k, v] of Object.entries({ jokers: true, chaos: true, music: true, sfx: true })) if (!(k in S.opts)) S.opts[k] = v;
   return S.opts;
 }
 let turnDouble = false;
 
-function showChaos(ev, drawer, cont) {
+function showChaos(ev, drawer, cont, quick = false) {
   const L = $('#cardLayer');
   L.innerHTML = `
     <div class="chaos">
@@ -477,6 +475,11 @@ function showChaos(ev, drawer, cont) {
   setTimeout(() => { burst(innerWidth / 2, innerHeight * .35, 60, 12); shake(); }, 300);
   const A = $('#acts', L);
   const go2 = () => { L.classList.remove('caos'); cont(); };
+  if (quick) {
+    if (ev.id === 'dbl') turnDouble = true;
+    A.innerHTML = `<button class="btn yellow shine" id="ok">${ev.id === 'dbl' ? 'VER A CARTA ▸' : 'BORA ▸'}</button>`;
+    $('#ok', A).onclick = go2; return;
+  }
   const drinks = pre => {
     let sel = { ...pre };
     const draw = () => {
@@ -518,15 +521,11 @@ function sheetInput({ title, sub = '', html, okLabel, onOk }) {
   });
 }
 
-function showCard(rank, suit, drawer) {
-  const C = { ...card(rank) }, L = $('#cardLayer');
-  if (C.kind === 'likely') C.text = `Quem aqui é mais provável de <b>${esc(LIKELY[rand(LIKELY.length)])}</b>?`;
-  if (C.kind === 'truth') C.text = `<b>${esc(dname(drawer))}</b>: ${esc(TRUTHS[rand(TRUTHS.length)])}`;
+function cardHTML(rank, suit, C, who, z, lol) {
   const { w: cw, h: ch } = cardSize();
   const col = suit.red ? 'red-s' : '';
-  const z = zoe(C.kind), lol = LAUGH.includes(C.kind);
-  L.innerHTML = `
-    <div class="who">${esc(dname(drawer))} tirou</div>
+  return `
+    <div class="who">${who}</div>
     <div class="flip" style="--cw:${cw}px;--ch:${ch}px">
       <div class="flipper">
         <div class="card face">
@@ -542,8 +541,14 @@ function showCard(rank, suit, drawer) {
       </div>
       ${z ? `<div class="stamp ${lol ? 'lol' : ''}">${esc(z)}</div>` : ''}
       ${turnDouble ? '<div class="dbl">x2 DOBRO</div>' : ''}
-    </div>
-    <div class="actions" id="acts"></div>`;
+    </div>`;
+}
+function showCard(rank, suit, drawer) {
+  const C = { ...card(rank) }, L = $('#cardLayer');
+  if (C.kind === 'likely') C.text = `Quem aqui é mais provável de <b>${esc(LIKELY[rand(LIKELY.length)])}</b>?`;
+  if (C.kind === 'truth') C.text = `<b>${esc(dname(drawer))}</b>: ${esc(TRUTHS[rand(TRUTHS.length)])}`;
+  const z = zoe(C.kind), lol = LAUGH.includes(C.kind);
+  L.innerHTML = cardHTML(rank, suit, C, esc(dname(drawer)) + ' tirou', z, lol) + '<div class="actions" id="acts"></div>';
   clearTimeout(layerT); L.classList.remove('leaving', 'timing');
   L.classList.add('open');
 
@@ -673,7 +678,7 @@ function closeLayer() {
 /* ---------- CRONÔMETRO ---------- */
 let tmInt = 0;
 function stopTimer() { clearInterval(tmInt); tmInt = 0; }
-function startTimer(A, drawer) {
+function startTimer(A, drawer, onEnd) {
   const LIM = 5;
   $('#cardLayer').classList.add('timing');
   let left = LIM, count = 0, last = Date.now();
@@ -704,7 +709,8 @@ function startTimer(A, drawer) {
       const fl = document.createElement('div'); fl.className = 'timeout'; fl.innerHTML = '<b>TRAVOU!</b><span>BEBE KKKK</span>';
       $('#app').appendChild(fl); setTimeout(() => fl.remove(), 1300);
       burst(innerWidth / 2, innerHeight / 2, 60, 12);
-      setTimeout(() => drinkSheet({ title: 'QUEM TRAVOU?', label: 'BEBEU ▸', onTurn: t => endTurn(t) }), 900);
+      if (onEnd) setTimeout(() => { A.innerHTML = '<button class="btn yellow shine" id="nx2">PRÓXIMA ▸</button>'; $('#nx2', A).onclick = onEnd; }, 900);
+      else setTimeout(() => drinkSheet({ title: 'QUEM TRAVOU?', label: 'BEBEU ▸', onTurn: t => endTurn(t) }), 900);
     }
   }, 50);
   $('#said', A).onclick = () => {
@@ -715,7 +721,7 @@ function startTimer(A, drawer) {
     const t = $('.timer', A); t.classList.remove('kick'); void t.offsetWidth; t.classList.add('kick');
     paint();
   };
-  $('#tstop', A).onclick = () => { stopTimer(); sfx.tap(); next(); };
+  $('#tstop', A).onclick = () => { stopTimer(); sfx.tap(); if (onEnd) onEnd(); else next(); };
   function next() { endTurn(); }
 }
 
@@ -1280,9 +1286,52 @@ const MUSIC = (() => {
   };
 })();
 const wantMusic = () => !S.muted && opts().music !== false;
+if (S.muted) { S.muted = false; save(); }
 function syncMusic() { if (wantMusic() && document.visibilityState === 'visible') MUSIC.start(); else MUSIC.stop(); }
 document.addEventListener('pointerdown', () => { if (wantMusic() && !MUSIC.on) MUSIC.start(); }, { passive: true });
 document.addEventListener('visibilitychange', () => { if (AC) syncMusic(); });
+
+/* ---------- MODO RÁPIDO ---------- */
+const QUICK = { n: 0, chaosIn: 4 + rand(13) };
+render.rapido = () => { $('#qcount').textContent = QUICK.n ? QUICK.n + (QUICK.n > 1 ? ' cartas' : ' carta') : 'bora'; keepAwake(); };
+$('#btnQuick').onclick = () => { sfx.tap(); ac(); go('rapido'); };
+$('#qdeck').onclick = () => {
+  if (busy) return; busy = true;
+  ac(); sfx.swoosh(); buzz(20); keepAwake();
+  const o = opts(), joker = o.jokers && rand(8) === 0;
+  const rank = joker ? (rand(2) ? '★1' : '★2') : RANKS[rand(13)];
+  const suit = joker ? { s: '★', red: false } : SUITS[rand(4)];
+  QUICK.n++; QUICK.chaosIn--;
+  const chaos = o.chaos && QUICK.chaosIn <= 0;
+  if (QUICK.chaosIn <= 0) QUICK.chaosIn = 4 + rand(13);
+  render.rapido();
+  if (chaos) showChaos(CHAOS[rand(CHAOS.length)], null, () => showQuick(rank, suit), true);
+  else showQuick(rank, suit);
+};
+function showQuick(rank, suit) {
+  const C = { ...card(rank) }, L = $('#cardLayer');
+  if (C.kind === 'likely') C.text = `Quem aqui é mais provável de <b>${esc(LIKELY[rand(LIKELY.length)])}</b>?`;
+  if (C.kind === 'truth') C.text = `<b>Quem tirou</b>: ${esc(TRUTHS[rand(TRUTHS.length)])}`;
+  if (C.kind === 'truth' && !C.edited) C.note = 'Responde a verdade ou toma <b>2 shots</b>.';
+  const z = zoe(C.kind), lol = LAUGH.includes(C.kind);
+  L.innerHTML = cardHTML(rank, suit, C, 'modo rápido · carta ' + QUICK.n, z, lol) +
+    `<div class="actions" id="acts">${C.kind === 'game' || C.kind === 'cs' ? '<button class="btn blue small timer-start" id="tm">⏱ CRONÔMETRO · 5s POR PESSOA</button>' : ''}
+      <button class="btn yellow shine" id="nx">PRÓXIMA ▸</button></div>`;
+  clearTimeout(layerT); L.classList.remove('leaving', 'timing', 'caos');
+  L.classList.add('open');
+  setTimeout(() => {
+    const [x, y] = centerOf($('.flipper', L));
+    burst(x, y, 46, 10); shake(); buzz([30, 40, 60]); MUSIC.duck();
+    if (lol) { sfx.bad(); setTimeout(sfx.laugh, 350); } else sfx.reveal();
+  }, 430);
+  const A = $('#acts', L);
+  const done = () => { stopTimer(); turnDouble = false; closeLayer(); busy = false; };
+  $('#nx', A).onclick = () => { sfx.tap(); done(); };
+  if ($('#tm', A)) $('#tm', A).onclick = () => { sfx.tap(); quickTimer(A, done); };
+}
+function quickTimer(A, done) {
+  startTimer(A, null, done);
+}
 
 /* ---------- TECLADO (iPhone) ---------- */
 if (window.visualViewport) {
