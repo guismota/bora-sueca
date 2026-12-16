@@ -122,7 +122,34 @@ render.home = () => {
 };
 $('#btnPlay').onclick = () => {
   sfx.tap(); ac();
-  if (S.started && S.players.length >= 2) go('mesa'); else go('roda');
+  if (S.started && S.players.length >= 2) go('mesa');
+  else if (!S.tutSeen) { tutThen = 'roda'; go('tutorial'); }
+  else go('roda');
+};
+
+/* ---------- INSTALAR (iPhone) ---------- */
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isInstalled = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const needsInstall = isIOS && !isInstalled;
+$('#btnSkipInstall').onclick = () => { sfx.tap(); prev = []; go('home', false); };
+
+/* ---------- TUTORIAL ---------- */
+let tutThen = null;
+const slides = $('#slides');
+const tutIdx = () => Math.round(slides.scrollLeft / slides.clientWidth);
+function tutUpdate() {
+  const i = tutIdx(), n = slides.children.length;
+  $$('#dots i').forEach((d, k) => d.classList.toggle('on', k === i));
+  $('#btnTutNext').textContent = i >= n - 1 ? (tutThen ? 'BORA JOGAR ▸' : 'ENTENDI ▸') : 'PRÓXIMO ▸';
+}
+slides.addEventListener('scroll', () => requestAnimationFrame(tutUpdate), { passive: true });
+render.tutorial = () => { slides.scrollLeft = 0; tutUpdate(); };
+$('#btnTutNext').onclick = () => {
+  sfx.tap();
+  const i = Math.ceil(slides.scrollLeft / slides.clientWidth - .1), n = slides.children.length;
+  if (i < n - 1) { slides.scrollTo({ left: (i + 1) * slides.clientWidth, behavior: 'smooth' }); return; }
+  S.tutSeen = true; save();
+  if (tutThen) { const t = tutThen; tutThen = null; go(t); } else back();
 };
 $('#btnNew').onclick = () => {
   confirmSheet('NOVO JOGO?', 'Zera placar e regras. A roda continua.', 'ZERAR', () => { resetGame(); go('roda'); });
@@ -235,7 +262,9 @@ $('#btnMenu').onclick = () => {
   openSheet(`
     <div class="sheet-title">MENU</div>
     <button class="btn blue small" data-m="roda">EDITAR RODA</button>
+    <button class="btn blue small" data-m="tutorial">COMO JOGAR</button>
     <button class="btn blue small" data-m="regras">REGRAS</button>
+    ${needsInstall ? '<button class="btn blue small" data-m="instalar">INSTALAR NO IPHONE</button>' : ''}
     <button class="btn blue small" data-m="placar">PLACAR</button>
     <button class="btn red small" data-m="novo">NOVO JOGO</button>
     <button class="btn yellow small" data-m="home">INÍCIO</button>`, box => {
@@ -510,7 +539,7 @@ function toast(msg) {
 }
 
 /* ---------- INÍCIO ---------- */
-go('home', false);
+go(needsInstall ? 'instalar' : 'home', false);
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

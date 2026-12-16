@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;500;600&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@500;700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -33,8 +33,94 @@
     <div class="home-btns">
       <button class="btn red shine" id="btnPlay">JOGAR</button>
       <button class="btn blue" id="btnNew" hidden>NOVO JOGO</button>
-      <button class="btn blue" data-go="regras">REGRAS</button>
+      <div class="row2">
+        <button class="btn yellow small" data-go="tutorial">COMO JOGAR</button>
+        <button class="btn blue small" data-go="regras">REGRAS</button>
+      </div>
     </div>
+  </section>
+
+  <!-- INSTALAR NO IPHONE -->
+  <section id="instalar" class="screen">
+    <div class="inst-logo">SUECA</div>
+    <p class="inst-sub">Instala no iPhone pra abrir em tela cheia, com ícone, e jogar até sem internet.</p>
+    <div class="steps">
+      <div class="step"><span class="n">1</span>
+        <p>Toca em <u>Compartilhar</u><small>No Safari, o ícone fica embaixo. Às vezes dentro do ⋯</small></p>
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span></div>
+      <div class="step"><span class="n">2</span>
+        <p>Escolhe "Adicionar à Tela de Início"<small>Rola a lista pra baixo se não aparecer</small></p>
+        <span class="ic"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg></span></div>
+      <div class="step"><span class="n">3</span>
+        <p>Toca em "Adicionar"<small>Depois abre pelo ícone na tela inicial</small></p>
+        <span class="ic"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span></div>
+    </div>
+    <div class="bottom" style="width:100%;text-align:center">
+      <button class="linkbtn" id="btnSkipInstall">Usar no navegador mesmo</button>
+      <div class="arrow-down">▼ COMPARTILHAR FICA AQUI EMBAIXO ▼</div>
+    </div>
+  </section>
+
+  <!-- TUTORIAL -->
+  <section id="tutorial" class="screen">
+    <div class="top">
+      <button class="icon" data-back>◂</button>
+      <h2 class="title">COMO JOGAR</h2>
+      <span class="icon ghost"></span>
+    </div>
+    <div class="slides" id="slides">
+      <div class="slide">
+        <div class="ill">
+          <div style="display:flex;flex-direction:column;gap:8px;width:230px">
+            <div class="prow"><span class="num">01</span><b style="flex:1">Gui</b><span class="gtag m" style="display:grid;place-items:center">♂</span></div>
+            <div class="prow"><span class="num">02</span><b style="flex:1">Bia</b><span class="gtag f" style="display:grid;place-items:center">♀</span></div>
+            <div class="prow"><span class="num">03</span><b style="flex:1">Lucas</b><span class="gtag m" style="display:grid;place-items:center">♂</span></div>
+          </div>
+        </div>
+        <h3>1. MONTA A RODA</h3>
+        <p>Coloca os nomes <b>na ordem que a galera tá sentada</b> e marca ♀ ou ♂. Assim o app sabe quem tá à esquerda e quem bebe na Dama e no Rei.</p>
+      </div>
+      <div class="slide">
+        <div class="ill">
+          <div class="mini-back" style="transform:rotate(-8deg);margin-right:-20px"><span class="tap" style="left:22px;top:42px"></span></div>
+          <div class="mini-card" style="transform:rotate(6deg)"><span class="r">7</span><span class="t">JOGO DO PI</span></div>
+        </div>
+        <h3>2. TOCA NO MONTE</h3>
+        <p>Na sua vez, toca no baralho. A carta vira e <b>alguém lê a regra em voz alta</b>. Depois passa pro próximo.</p>
+      </div>
+      <div class="slide">
+        <div class="ill">
+          <div class="pgrid" style="width:260px">
+            <button class="pbtn on"><span>Gui</span><i>1</i><em>−</em></button>
+            <button class="pbtn"><span>Bia</span></button>
+            <button class="pbtn on"><span>Lucas</span><i>2</i><em>−</em></button>
+          </div>
+        </div>
+        <h3>3. QUEM BEBE</h3>
+        <p>O app <b>já marca quem bebe</b>. Toca no nome pra somar shot, no <b>−</b> pra tirar. Confirma e o placar sobe.</p>
+      </div>
+      <div class="slide">
+        <div class="ill">
+          <div class="chips" style="width:270px;justify-content:center">
+            <span class="chip y"><b>8</b>Proibido falar shot</span>
+            <span class="chip"><b>6</b>CS Composto</span>
+            <span class="chip r"><b>10</b>Bia é "Bolinha"</span>
+            <span class="chip"><b>9</b>Lucas tá guardando</span>
+          </div>
+        </div>
+        <h3>4. REGRAS ATIVAS</h3>
+        <p>As cartas 6, 8, 9 e 10 ficam <b>lá em cima da mesa</b>. Toca no chip do 9 quando fizer a continência. Toca nos outros pra tirar.</p>
+      </div>
+      <div class="slide">
+        <div class="ill">
+          <div class="lead" style="width:250px;margin:0"><div class="crown">♛</div><div><div class="nm">BIA</div><div class="tt">Lenda viva</div></div><div class="sc">12</div></div>
+        </div>
+        <h3>5. PLACAR</h3>
+        <p>A <b>★</b> mostra quem bebeu mais. Alguém quebrou regra? Usa <b>ALGUÉM BEBEU</b>. Bebe com moderação e cuida da galera.</p>
+      </div>
+    </div>
+    <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+    <div class="bottom"><button class="btn yellow" id="btnTutNext">PRÓXIMO ▸</button></div>
   </section>
 
   <!-- RODA -->
