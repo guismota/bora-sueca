@@ -37,6 +37,7 @@
         <button class="btn yellow small" data-go="tutorial">COMO JOGAR</button>
         <button class="btn blue small" data-go="regras">REGRAS</button>
       </div>
+      <div class="credit">feito por @guilherme.smota</div>
     </div>
   </section>
 
@@ -117,6 +118,7 @@
         </div>
         <h3>5. PLACAR</h3>
         <p>A <b>★</b> mostra quem bebeu mais. Alguém quebrou regra? Usa <b>ALGUÉM BEBEU</b>. Bebe com moderação e cuida da galera.</p>
+        <div class="credit">feito por @guilherme.smota</div>
       </div>
     </div>
     <div class="dots" id="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div>
@@ -143,8 +145,9 @@
   <!-- MESA -->
   <section id="mesa" class="screen">
     <div class="top">
-      <span class="px count" id="cardCount">CARTA 0</span>
+      <button class="count" id="cardCount">CARTA 0</button>
       <div class="top-icons">
+        <button class="icon" id="btnUndo" aria-label="Desfazer">↶</button>
         <button class="icon" id="btnMute">♪</button>
         <button class="icon" data-go="placar">★</button>
         <button class="icon" id="btnMenu">≡</button>
@@ -172,9 +175,12 @@
     </div>
     <div class="stats" id="stats"></div>
     <div id="rank" class="rank"></div>
-    <div class="bottom row2">
-      <button class="btn blue small" data-back>◂ MESA</button>
-      <button class="btn red small" id="btnZerar">ZERAR</button>
+    <div class="bottom" style="display:flex;flex-direction:column;gap:12px">
+      <button class="btn yellow small shine" id="btnShare">COMPARTILHAR PLACAR</button>
+      <div class="row2">
+        <button class="btn blue small" data-back>◂ MESA</button>
+        <button class="btn red small" id="btnZerar">ZERAR</button>
+      </div>
     </div>
   </section>
 

@@ -27,7 +27,7 @@ const CARDS = {
 
 /* ================= ESTADO ================= */
 const KEY = 'sueca-v1';
-const fresh = () => ({ players: [], turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, muted: false });
+const fresh = () => ({ players: [], turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, muted: false, hist: [], custom: {} });
 let S;
 try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { S = fresh(); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -67,6 +67,7 @@ const sfx = {
   reveal: () => { tone(523, .09, { at: .0 }); tone(659, .09, { at: .07 }); tone(784, .09, { at: .14 }); tone(1047, .22, { at: .21, vol: .07 }); },
   coin: i => { tone(988, .06, { at: i * .07 }); tone(1319, .14, { at: i * .07 + .05 }); },
   bad: () => { tone(300, .25, { type: 'sawtooth', vol: .05, to: 90 }); },
+  laugh: () => { for (let i = 0; i < 6; i++) { const f = 560 - i * 30 + (i % 2) * 70; tone(f, .07, { type: 'square', vol: .05, at: i * .11, to: f * .7 }); noise(.04, .03, i * .11); } },
   rule: () => { tone(392, .1); tone(523, .1, { at: .09 }); tone(784, .25, { at: .18, type: 'triangle', vol: .08 }); },
 };
 const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
@@ -156,7 +157,7 @@ $('#btnNew').onclick = () => {
 };
 function resetGame() {
   S.players.forEach(p => p.shots = 0);
-  Object.assign(S, { turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false });
+  Object.assign(S, { turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, hist: [] });
   save();
 }
 
@@ -217,7 +218,8 @@ $('#btnStart').onclick = () => {
 /* ---------- MESA ---------- */
 render.mesa = () => {
   if (S.players.length < 2) { go('roda', false); return; }
-  $('#cardCount').textContent = 'CARTA ' + S.cards;
+  $('#cardCount').textContent = 'CARTA ' + S.cards + ' ▾';
+  keepAwake();
   $('#turnName').textContent = dname(cur().id);
   $('#btnMute').classList.toggle('off', S.muted);
   $('#btnMute').textContent = S.muted ? '✕' : '♪';
@@ -251,6 +253,7 @@ $('#chips').addEventListener('click', e => {
   } else {
     const msg = k === 'r8' ? 'Tirar a regra do 8?' : k === 'cs' ? 'Desligar o CS Composto?' : 'Acabar com essa putinha?';
     confirmSheet('REMOVER?', msg, 'REMOVER', () => {
+      snap();
       if (k === 'r8') S.r8 = null; else if (k === 'cs') S.cs = false; else S.pets.splice(i, 1);
       save(); render.mesa();
     });
@@ -279,25 +282,97 @@ $('#btnMenu').onclick = () => {
 };
 $('#btnDrank').onclick = () => { sfx.tap(); drinkSheet({ title: 'QUEM BEBEU?', sub: 'Errou regra, falou nome real, quebrou o 8…', label: 'BEBERAM ▸' }); };
 
+/* ---------- DESFAZER ---------- */
+const undoStack = [];
+function snap() {
+  const c = JSON.parse(JSON.stringify(S)); delete c.muted;
+  undoStack.push(JSON.stringify(c)); if (undoStack.length > 25) undoStack.shift();
+}
+function undo() {
+  if (!undoStack.length) { toast('Nada pra desfazer'); return; }
+  const muted = S.muted;
+  S = Object.assign(fresh(), JSON.parse(undoStack.pop()), { muted });
+  save(); render.mesa(); sfx.swoosh(); buzz(20); toast('DESFEITO ↶');
+}
+$('#btnUndo').onclick = () => { sfx.tap(); undo(); };
+
+/* ---------- TELA SEMPRE ACESA ---------- */
+let wl = null;
+async function keepAwake() {
+  try {
+    if ('wakeLock' in navigator && !wl && document.visibilityState === 'visible') {
+      wl = await navigator.wakeLock.request('screen');
+      wl.addEventListener('release', () => { wl = null; });
+    }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
+
+/* ---------- ÚLTIMAS CARTAS ---------- */
+$('#cardCount').onclick = () => {
+  sfx.tap();
+  const h = S.hist || [];
+  openSheet(`<div class="sheet-title">ÚLTIMAS CARTAS</div>
+    ${h.length ? `<div class="hist">${h.map(x => `
+      <div class="hrow"><span class="mc ${x.red ? 'r' : ''}">${x.r}<small>${x.s}</small></span>
+        <div><b>${esc(card(x.r).title)}</b><small>${esc(x.by)} tirou</small></div></div>`).join('')}</div>`
+      : '<div class="sheet-sub">Nenhuma carta ainda.</div>'}
+    <button class="btn blue small" data-c>FECHAR</button>`, box => { $('[data-c]', box).onclick = closeSheet; });
+};
+
+/* ---------- ZOEIRA ---------- */
+const ZOE = {
+  self: ['SE FUDEU KKKKK', 'BEBE AÍ, OTÁRIO', 'O UNIVERSO TE ODEIA', 'KKKKKKK SÓ VOCÊ', 'SEM CHORO, PORRA', 'AUTOGOL KKKK', 'TOMA, BURRO', 'DEUS TÁ RINDO DE TU'],
+  left: ['SOBROU PRO VIZINHO KKKK', 'SENTOU NO LUGAR ERRADO', 'AZAR O SEU, PARÇA', 'A CULPA É DE QUEM SENTOU AÍ'],
+  women: ['DAMAS PRIMEIRO KKKK', 'BEBE, RAINHA', 'AS MINA BEBE', 'SEM FRESCURA, GATA'],
+  men: ['OS MACHO BEBE KKKK', 'BEBE, REI', 'MACHO ALFA BEBE CALADO', 'VIRA, MACHO'],
+  give: ['HORA DA VINGANÇA', 'ESCOLHE A VÍTIMA', 'PODER NA MÃO', 'QUEM TE DEVE?'],
+  game: ['FOCO, BÊBADO', 'QUERO VER AGORA', 'ERROU, BEBEU', 'VAI TRAVAR KKKK'],
+  cs: ['CALA A BOCA AGORA KKKK', 'BOA SORTE FALANDO', 'FICOU MUDO, NÉ?'],
+  rule: ['VOCÊ MANDA AGORA', 'DITADOR DA RODADA', 'FAZ MALDADE'],
+  nine: ['SHHH... GUARDA', 'ESPIÃO ATIVADO', 'NINGUÉM VIU NADA'],
+  pet: ['ARRUMOU UMA PUTINHA KKKK', 'CAFETÃO DA NOITE', 'ESCOLHE COM CARINHO'],
+};
+const LAUGH = ['self', 'left', 'women', 'men'];
+const zoe = k => { const a = ZOE[k]; return a ? a[rand(a.length)] : ''; };
+const plain = s => String(s).replace(/<\/?b>/g, '');
+function card(r) {
+  const C = CARDS[r], c = (S.custom || {})[r];
+  return c ? { ...C, title: c.title || C.title, text: esc(c.text || plain(C.text)), note: '', edited: true } : C;
+}
+
 /* ---------- TIRAR CARTA ---------- */
 let busy = false;
 $('#deck').onclick = () => {
   if (busy || !S.players.length) return; busy = true;
-  ac(); sfx.swoosh(); buzz(20);
+  ac(); sfx.swoosh(); buzz(20); keepAwake();
+  snap();
   const rank = RANKS[rand(13)], suit = SUITS[rand(4)];
-  S.cards++; save();
+  S.cards++;
+  S.hist = [{ r: rank, s: suit.s, red: suit.red, by: dname(cur().id) }, ...(S.hist || [])].slice(0, 30);
+  save();
   showCard(rank, suit, cur().id);
 };
 
-function cardWidth(compact) {
-  const h = innerHeight * (compact ? .4 : .55);
-  return Math.round(Math.min(innerWidth * .74, 310, h / 1.4));
+function cardWidth() {
+  const h = innerHeight - 260;
+  return Math.round(Math.min(innerWidth * .86, 380, h / 1.4));
 }
+
+function sheetInput({ title, sub = '', html, okLabel, onOk }) {
+  openSheet(`<div class="sheet-title">${esc(title)}</div>${sub ? `<div class="sheet-sub">${sub}</div>` : ''}${html}
+    <div class="row2"><button class="btn blue small" data-c>VOLTAR</button><button class="btn yellow small" data-v>${okLabel}</button></div>`, box => {
+    $('[data-c]', box).onclick = () => { sfx.tap(); closeSheet(); };
+    $('[data-v]', box).onclick = () => onOk(box);
+    const f = $('input', box); if (f && !$('.pgrid', box)) setTimeout(() => f.focus(), 250);
+  });
+}
+
 function showCard(rank, suit, drawer) {
-  const C = CARDS[rank], L = $('#cardLayer');
-  const compact = ['give', 'self', 'left', 'women', 'men', 'pet', 'rule'].includes(C.kind);
-  const cw = cardWidth(compact);
+  const C = card(rank), L = $('#cardLayer');
+  const cw = cardWidth();
   const col = suit.red ? 'red-s' : '';
+  const z = zoe(C.kind), lol = LAUGH.includes(C.kind);
   L.innerHTML = `
     <div class="who">${esc(dname(drawer))} tirou</div>
     <div class="flip" style="--cw:${cw}px">
@@ -306,17 +381,17 @@ function showCard(rank, suit, drawer) {
           <div class="corner tl ${col}">${rank}<br>${suit.s}</div>
           <div class="corner br ${col}">${rank}<br>${suit.s}</div>
           <div class="big ${col}">${rank}</div>
-          <div class="band ${C.band || ''}">${C.title}</div>
+          <div class="band ${C.band || ''}">${esc(C.title)}</div>
           <div class="txt">${C.text}</div>
-          ${C.note && !compact ? `<div class="note">${C.note}</div>` : ''}
+          ${C.note ? `<div class="note">${C.note}</div>` : ''}
         </div>
         <div class="back"></div>
       </div>
+      ${z ? `<div class="stamp ${lol ? 'lol' : ''}">${esc(z)}</div>` : ''}
     </div>
     <div class="actions" id="acts"></div>`;
   L.classList.add('open');
 
-  // efeitos imediatos da carta
   if (C.kind === 'cs') S.cs = true;
   if (C.kind === 'nine') S.nines.push(drawer);
   save();
@@ -324,74 +399,98 @@ function showCard(rank, suit, drawer) {
   setTimeout(() => {
     const [x, y] = centerOf($('.flipper', L));
     burst(x, y, 46, 10); shake(); buzz([30, 40, 60]);
-    if (['self', 'left', 'women', 'men'].includes(C.kind)) sfx.bad(); else sfx.reveal();
+    if (lol) { sfx.bad(); setTimeout(sfx.laugh, 350); } else sfx.reveal();
   }, 430);
 
   const A = $('#acts', L);
-  const next = () => endTurn();
-  const left = leftOf(drawer);
+  const next = (pop) => endTurn(pop === true ? true : undefined);
+
+  // carta grande + barra "quem bebe" + botão; ajustar abre gaveta
+  const drinkFlow = preset => {
+    let sel = { ...preset };
+    const draw = () => {
+      const { total } = chain(sel);
+      const ids = Object.keys(total).filter(id => total[id] > 0 && P(id));
+      const names = ids.map(id => dname(id) + (total[id] > 1 ? ' ×' + total[id] : ''));
+      A.innerHTML = `
+        <button class="who-bar" id="adj"><span class="wb-l">BEBE</span><span class="wb-n">${names.length ? esc(names.join(', ')) : 'Ninguém'}</span><span class="wb-e">AJUSTAR</span></button>
+        <button class="btn yellow shine" id="ok">${!ids.length ? 'PRÓXIMA ▸' : ids.length > 1 ? 'BEBERAM ▸' : 'BEBEU ▸'}</button>`;
+      $('#adj', A).onclick = () => {
+        sfx.tap();
+        openSheet(`<div class="sheet-title">QUEM BEBE?</div><div class="sheet-sub">Toca no nome pra somar. No − pra tirar.</div><div id="sdp"></div>`, box => {
+          drinkPanel($('#sdp', box), { preset: sel, label: 'OK ▸', okAlways: true, onCancel: closeSheet, onConfirm: (t, base) => { sel = base; closeSheet(); draw(); } });
+        });
+      };
+      $('#ok', A).onclick = () => endTurn(chain(sel).total);
+    };
+    draw();
+  };
 
   switch (C.kind) {
-    case 'give':
-      A.innerHTML = `<div class="lbl">${esc(dname(drawer))} distribui ${C.n} · toca nos nomes</div><div id="dp"></div>`;
-      drinkPanel($('#dp', A), { quota: C.n, label: 'PRONTO ▸', onConfirm: t => { endTurn(t); } });
-      break;
-    case 'self':
-      A.innerHTML = `<div class="lbl">quem bebe</div><div id="dp"></div>`;
-      drinkPanel($('#dp', A), { preset: { [drawer]: 1 }, label: 'BEBEU ▸', onConfirm: endTurn });
-      break;
-    case 'left':
-      A.innerHTML = `<div class="lbl">à esquerda de ${esc(dname(drawer))}</div><div id="dp"></div>`;
-      drinkPanel($('#dp', A), { preset: { [left.id]: 1 }, label: 'BEBEU ▸', onConfirm: endTurn });
-      break;
+    case 'self': drinkFlow({ [drawer]: 1 }); break;
+    case 'left': drinkFlow({ [leftOf(drawer).id]: 1 }); break;
     case 'women': case 'men': {
       const g = C.kind === 'women' ? 'f' : 'm', pre = {};
       S.players.filter(p => p.g === g).forEach(p => pre[p.id] = 1);
-      A.innerHTML = `<div class="lbl">quem bebe · toca pra ajustar</div><div id="dp"></div>`;
-      drinkPanel($('#dp', A), { preset: pre, label: 'BEBERAM ▸', onConfirm: endTurn });
-      break;
+      drinkFlow(pre); break;
     }
+    case 'give':
+      A.innerHTML = `<button class="btn yellow shine" id="ok">DISTRIBUIR ${C.n} ▸</button>`;
+      $('#ok', A).onclick = () => {
+        sfx.tap();
+        openSheet(`<div class="sheet-title">DISTRIBUI ${C.n}</div><div class="sheet-sub">${esc(dname(drawer))} escolhe quem bebe.</div><div id="sdp"></div>`, box => {
+          drinkPanel($('#sdp', box), { quota: C.n, label: 'PRONTO ▸', onCancel: closeSheet, onConfirm: t => { closeSheet(); endTurn(t); } });
+        });
+      };
+      break;
     case 'game': case 'cs': case 'nine':
       A.innerHTML = C.kind === 'nine'
         ? `<button class="btn yellow" id="nx">GUARDEI ▸</button>`
         : `<div class="row2"><button class="btn red small" id="err">QUEM ERROU?</button><button class="btn yellow small" id="nx">PRÓXIMA ▸</button></div>`;
       $('#nx', A).onclick = () => { sfx.tap(); next(); };
-      if ($('#err', A)) $('#err', A).onclick = () => { sfx.tap(); drinkSheet({ title: 'QUEM ERROU?', label: 'BEBEU ▸', onDone: next }); };
+      if ($('#err', A)) $('#err', A).onclick = () => { sfx.tap(); drinkSheet({ title: 'QUEM ERROU?', label: 'BEBEU ▸', onDone: () => next() }); };
       break;
     case 'rule':
-      A.innerHTML = `
-        <div class="lbl">${S.r8 ? 'troca a regra: "' + esc(S.r8) + '"' : 'a regra nova'}</div>
-        <input class="field" id="r8" maxlength="60" placeholder="Ex: proibido falar shot" enterkeyhint="done">
-        <div class="row2"><button class="btn blue small" id="skip">PULAR</button><button class="btn yellow small" id="ok">VALENDO ▸</button></div>`;
+      A.innerHTML = `<div class="row2"><button class="btn blue small" id="skip">PULAR</button><button class="btn yellow small" id="ok">CRIAR REGRA ▸</button></div>`;
       $('#skip', A).onclick = () => { sfx.tap(); next(); };
       $('#ok', A).onclick = () => {
-        const v = $('#r8', A).value.trim();
-        if (!v) { $('#r8', A).focus(); return; }
-        S.r8 = v; save(); sfx.rule(); buzz(40); next(true);
+        sfx.tap();
+        sheetInput({
+          title: 'REGRA NOVA', sub: S.r8 ? 'Troca a atual: "' + esc(S.r8) + '"' : 'Vale até sair outro 8.',
+          html: '<input class="field" id="r8" maxlength="60" placeholder="Ex: proibido falar shot" enterkeyhint="done">',
+          okLabel: 'VALENDO ▸',
+          onOk: box => {
+            const v = $('#r8', box).value.trim(); if (!v) { $('#r8', box).focus(); return; }
+            S.r8 = v; save(); closeSheet(); sfx.rule(); buzz(40); next(true);
+          },
+        });
       };
       break;
-    case 'pet': {
-      let pick = null;
-      A.innerHTML = `
-        <div class="lbl">escolhe a putinha</div>
-        <div class="pgrid" id="pg">${S.players.filter(p => p.id !== drawer).map(p => `<button class="pbtn" data-id="${p.id}"><span>${esc(dname(p.id))}</span></button>`).join('')}</div>
-        <input class="field" id="nk" maxlength="16" placeholder="Nome novo..." enterkeyhint="done">
-        <div class="row2"><button class="btn blue small" id="skip">PULAR</button><button class="btn yellow small" id="ok">FECHADO ▸</button></div>`;
-      $('#pg', A).onclick = e => {
-        const b = e.target.closest('.pbtn'); if (!b) return; sfx.tap();
-        pick = b.dataset.id; $$('.pbtn', A).forEach(x => x.classList.toggle('sel', x === b));
-      };
+    case 'pet':
+      A.innerHTML = `<div class="row2"><button class="btn blue small" id="skip">PULAR</button><button class="btn yellow small" id="ok">ESCOLHER ▸</button></div>`;
       $('#skip', A).onclick = () => { sfx.tap(); next(); };
       $('#ok', A).onclick = () => {
-        const v = $('#nk', A).value.trim();
-        if (!pick) { toast('Escolhe quem vai ser'); return; }
-        if (!v) { $('#nk', A).focus(); return; }
-        S.pets = S.pets.filter(x => x.pet !== pick);
-        S.pets.push({ pimp: drawer, pet: pick, nick: v });
-        save(); sfx.rule(); buzz(40); next(true);
+        sfx.tap(); let pick = null;
+        sheetInput({
+          title: 'QUEM VAI SER?', sub: esc(dname(drawer)) + ' escolhe a putinha e o nome novo.',
+          html: `<div class="pgrid" id="pg">${S.players.filter(p => p.id !== drawer).map(p => `<button class="pbtn" data-id="${p.id}"><span>${esc(dname(p.id))}</span></button>`).join('')}</div>
+            <input class="field" id="nk" maxlength="16" placeholder="Nome novo..." enterkeyhint="done">`,
+          okLabel: 'FECHADO ▸',
+          onOk: box => {
+            const v = $('#nk', box).value.trim();
+            if (!pick) { toast('Escolhe quem vai ser'); return; }
+            if (!v) { $('#nk', box).focus(); return; }
+            S.pets = S.pets.filter(x => x.pet !== pick);
+            S.pets.push({ pimp: drawer, pet: pick, nick: v });
+            save(); closeSheet(); sfx.rule(); buzz(40); next(true);
+          },
+        });
+        $('#pg').onclick = e => {
+          const b = e.target.closest('.pbtn'); if (!b) return; sfx.tap();
+          pick = b.dataset.id; $$('#pg .pbtn').forEach(x => x.classList.toggle('sel', x === b));
+        };
       };
       break;
-    }
   }
 }
 
@@ -425,7 +524,7 @@ function chain(base) {
   return { total, extra, why };
 }
 
-function drinkPanel(host, { preset = {}, quota = 0, label = 'BEBERAM ▸', onConfirm, onCancel }) {
+function drinkPanel(host, { preset = {}, quota = 0, label = 'BEBERAM ▸', okAlways = false, onConfirm, onCancel }) {
   const sel = { ...preset };
   const draw = () => {
     const { extra, why } = chain(sel);
@@ -438,7 +537,7 @@ function drinkPanel(host, { preset = {}, quota = 0, label = 'BEBERAM ▸', onCon
       ${Object.keys(extra).length ? `<div class="extras" style="margin-top:12px">${Object.entries(extra).map(([id, n]) => `<div>+${n} <b>${esc(dname(id))}</b> · ${esc(why[id])}</div>`).join('')}</div>` : ''}
       <div class="row2" style="margin-top:14px">
         ${onCancel ? '<button class="btn blue small" data-cancel>VOLTAR</button>' : ''}
-        <button class="btn yellow small shine" data-ok>${given ? label : 'NINGUÉM ▸'}</button>
+        <button class="btn yellow small shine" data-ok>${given || okAlways ? label : 'NINGUÉM ▸'}</button>
       </div>`;
   };
   host.onclick = e => {
@@ -447,7 +546,7 @@ function drinkPanel(host, { preset = {}, quota = 0, label = 'BEBERAM ▸', onCon
     const b = e.target.closest('.pbtn');
     if (b) { const id = b.dataset.id; sel[id] = (sel[id] || 0) + 1; sfx.coin(0); buzz(10); draw(); return; }
     if (e.target.closest('[data-cancel]')) { sfx.tap(); onCancel(); return; }
-    if (e.target.closest('[data-ok]')) onConfirm(chain(sel).total);
+    if (e.target.closest('[data-ok]')) onConfirm(chain(sel).total, { ...sel });
   };
   draw();
 }
@@ -457,7 +556,7 @@ function drinkSheet({ title, sub = '', label, onDone }) {
     drinkPanel($('#sdp', box), {
       label,
       onCancel: closeSheet,
-      onConfirm: t => { closeSheet(); if (onDone) onDone(); giveShots(t); },
+      onConfirm: t => { if (!$('#cardLayer').classList.contains('open')) snap(); closeSheet(); if (onDone) onDone(); giveShots(t); },
     });
   });
 }
@@ -488,27 +587,99 @@ render.placar = () => {
   $('#stats').textContent = `${S.cards} cartas · ${tot} shots`;
   if (!ps.length) { $('#rank').innerHTML = ''; return; }
   const [L, ...rest] = ps;
-  const titles = L.g === 'f' ? ['Rainha da noite', 'Lenda viva', 'Fígado de aço'] : ['Rei da noite', 'Lenda viva', 'Fígado de aço'];
+  const titles = L.g === 'f' ? ['Rainha do open bar', 'Fígado em greve', 'Lenda viva', 'Patroa da noite', 'Já era, amanhã não lembra'] : ['Rei do open bar', 'Fígado em greve', 'Lenda viva', 'Patrão da noite', 'Já era, amanhã não lembra'];
   $('#rank').innerHTML = `
     <div class="lead shine"><div class="crown">♛</div>
-      <div><div class="nm">${esc(dname(L.id))}</div><div class="tt">${L.shots ? titles[S.cards % 3] : 'Ninguém bebeu ainda'}</div></div>
+      <div><div class="nm">${esc(dname(L.id))}</div><div class="tt">${L.shots ? titles[S.cards % titles.length] : 'Ninguém bebeu ainda'}</div></div>
       <div class="sc">${L.shots}</div></div>
     ${rest.map((p, i) => `<div class="rrow"><span class="pos">${i + 2}</span><span class="nm">${esc(dname(p.id))}</span>
       <div class="bar"><i style="width:${p.shots / max * 100}%;animation-delay:${i * .06}s"></i></div><span class="sc">${p.shots}</span></div>`).join('')}`;
   if (L.shots) setTimeout(() => { const [x, y] = centerOf($('.lead')); burst(x, y, 30, 8); sfx.reveal(); }, 250);
 };
 $('#btnZerar').onclick = () => confirmSheet('ZERAR PLACAR?', 'Todo mundo volta pra zero shots.', 'ZERAR', () => {
-  S.players.forEach(p => p.shots = 0); S.cards = 0; save(); render.placar();
+  snap(); S.players.forEach(p => p.shots = 0); S.cards = 0; save(); render.placar();
 });
 
 /* ---------- REGRAS ---------- */
 render.regras = () => {
   $('#regrasList').innerHTML = RANKS.map((r, i) => {
-    const C = CARDS[r];
+    const C = card(r);
     return `<div class="rg"><div class="mc ${i % 2 ? '' : 'r'}">${r}</div>
-      <div><h3>${C.title}</h3><p>${C.text.replace(/<\/?b>/g, '')}</p>${C.note ? `<small>${C.note}</small>` : ''}</div></div>`;
-  }).join('');
+      <div style="flex:1"><h3>${esc(C.title)}${C.edited ? ' <span class="tag">editada</span>' : ''}</h3><p>${plain(C.text)}</p>${C.note ? `<small>${C.note}</small>` : ''}</div>
+      <button class="edit" data-edit="${r}" aria-label="Editar">✎</button></div>`;
+  }).join('') + '<p class="hint" style="margin-top:6px">Toca no ✎ pra mudar a regra do jeito que vocês jogam.</p><div class="credit">feito por @guilherme.smota</div>';
 };
+$('#regrasList').addEventListener('click', e => {
+  const b = e.target.closest('[data-edit]'); if (!b) return; sfx.tap();
+  const r = b.dataset.edit, C = CARDS[r], c = (S.custom || {})[r] || {};
+  openSheet(`<div class="sheet-title">CARTA ${r}</div><div class="sheet-sub">Muda o texto do jeito que vocês jogam. O que o app faz na carta continua igual.</div>
+    <input class="field" id="et" maxlength="24" value="${esc(c.title || C.title)}">
+    <textarea class="field" id="ex" rows="4" maxlength="240">${esc(c.text || plain(C.text))}</textarea>
+    <div class="row2"><button class="btn blue small" data-reset>ORIGINAL</button><button class="btn yellow small" data-save>SALVAR</button></div>`, box => {
+    $('[data-reset]', box).onclick = () => { if (S.custom) delete S.custom[r]; save(); closeSheet(); render.regras(); sfx.tap(); toast('Voltou ao original'); };
+    $('[data-save]', box).onclick = () => {
+      S.custom = S.custom || {};
+      S.custom[r] = { title: $('#et', box).value.trim().toUpperCase() || C.title, text: $('#ex', box).value.trim() || plain(C.text) };
+      save(); closeSheet(); render.regras(); sfx.rule(); toast('SALVO');
+    };
+  });
+});
+
+/* ---------- PLACAR EM IMAGEM ---------- */
+async function sharePlacar() {
+  sfx.tap();
+  try { await document.fonts.ready; } catch (e) {}
+  const ps = [...S.players].sort((a, b) => b.shots - a.shots);
+  if (!ps.length) return;
+  const tot = ps.reduce((a, p) => a + p.shots, 0), max = Math.max(1, ...ps.map(p => p.shots));
+  const W = 1080, RH = 104, H = Math.max(1350, 640 + (ps.length - 1) * RH + 200);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  const gr = g.createLinearGradient(0, 0, W * .4, H); gr.addColorStop(0, '#2a5cff'); gr.addColorStop(.45, '#1638b8'); gr.addColorStop(1, '#070d2b');
+  g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(0,0,0,.07)'; for (let y = 0; y < H; y += 6) g.fillRect(0, y, W, 2);
+  const T = (t, x, y, { f = 'Bungee', s = 40, col = '#fff5dc', al = 'left', w = '' } = {}) => {
+    g.font = `${w} ${s}px ${f}, sans-serif`; g.textAlign = al; g.fillStyle = col; g.fillText(t, x, y);
+  };
+  const box = (x, y, w, h, fill, r = 26) => {
+    g.fillStyle = '#0a0f2e'; g.beginPath(); g.roundRect ? g.roundRect(x, y + 10, w, h, r) : g.rect(x, y + 10, w, h); g.fill();
+    g.fillStyle = fill; g.beginPath(); g.roundRect ? g.roundRect(x, y, w, h, r) : g.rect(x, y, w, h); g.fill();
+    g.lineWidth = 6; g.strokeStyle = '#0a0f2e'; g.stroke();
+  };
+  const fit = (t, max, s, f = 'Bungee', w = '') => { g.font = `${w} ${s}px ${f}, sans-serif`; while (g.measureText(t).width > max && t.length > 2) t = t.slice(0, -1); return t; };
+  g.save(); g.translate(W / 2, 200); g.rotate(-.05);
+  T('SUECA', 0, 24, { s: 170, col: '#0a0f2e', al: 'center' });
+  T('SUECA', 0, 12, { s: 170, col: '#ff3a3a', al: 'center' });
+  T('SUECA', 0, 0, { s: 170, col: '#ffcc2e', al: 'center' });
+  g.restore();
+  T('PLACAR DA NOITE · ' + new Date().toLocaleDateString('pt-BR'), W / 2, 300, { s: 34, col: '#7fb2ff', al: 'center' });
+  T(`${S.cards} cartas · ${tot} shots`, W / 2, 352, { f: 'Rubik', w: '700', s: 32, al: 'center' });
+  const L = ps[0];
+  box(80, 400, W - 160, 190, '#ff3a3a');
+  T('♛', 130, 528, { s: 90, col: '#ffcc2e' });
+  T(fit(dname(L.id).toUpperCase(), 560, 62), 250, 500, { s: 62 });
+  T(L.shots ? (L.g === 'f' ? 'Campeã do fígado' : 'Campeão do fígado') : 'Ninguém bebeu ainda', 252, 552, { f: 'Rubik', w: '700', s: 30, col: '#ffe3e3' });
+  T(String(L.shots), W - 130, 535, { s: 110, col: '#ffcc2e', al: 'right' });
+  ps.slice(1).forEach((p, i) => {
+    const y = 640 + i * RH;
+    box(80, y, W - 160, 84, 'rgba(7,13,43,.92)', 18);
+    T(String(i + 2), 120, y + 56, { s: 34, col: '#7fb2ff' });
+    T(fit(dname(p.id), 330, 38, 'Rubik', '900'), 180, y + 56, { f: 'Rubik', w: '900', s: 38 });
+    g.fillStyle = '#1a2560'; g.fillRect(540, y + 32, 330, 20);
+    g.fillStyle = '#ffcc2e'; g.fillRect(540, y + 32, 330 * p.shots / max, 20);
+    T(String(p.shots), W - 120, y + 58, { s: 40, col: '#ffcc2e', al: 'right' });
+  });
+  T('feito por @guilherme.smota', W / 2, H - 70, { f: 'Rubik', w: '700', s: 30, col: '#7fb2ff', al: 'center' });
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const file = new File([blob], 'sueca-placar.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: 'Placar Sueca' }); } catch (e) {}
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'sueca-placar.png'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+}
+$('#btnShare').onclick = sharePlacar;
 
 /* ---------- SHEET / TOAST ---------- */
 function openSheet(html, bind) {
