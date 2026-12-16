@@ -1,7 +1,7 @@
 {
-  "name": "Sueca",
-  "short_name": "Sueca",
-  "description": "Sueca alcoólica pra jogar com a galera.",
+  "name": "Bora Sueca",
+  "short_name": "Bora Sueca",
+  "description": "Bora Sueca: a sueca alcoólica pra jogar com a galera.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

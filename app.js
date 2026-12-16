@@ -1,5 +1,5 @@
 'use strict';
-/* ================= SUECA ================= */
+/* ================= BORA SUECA ================= */
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,10 +23,31 @@ const CARDS = {
   J:  { title: 'VALETE', kind: 'left', text: 'Quem tá à sua <b>esquerda</b> bebe.' },
   Q:  { title: 'DAMA', kind: 'women', band: 'r', text: '<b>Todas as mulheres</b> bebem.' },
   K:  { title: 'REI', kind: 'men', text: '<b>Todos os homens</b> bebem.' },
+  // coringas (não fazem parte do baralho normal)
+  '★1': { title: 'QUEM É MAIS PROVÁVEL', kind: 'likely', band: 'y', glyph: '★', joker: true, text: '', note: 'Conta até 3 e todo mundo aponta. O mais apontado <b>bebe</b>.' },
+  '★2': { title: 'VERDADE OU SHOT', kind: 'truth', band: 'r', glyph: '★', joker: true, text: '', note: 'Responde a verdade ou toma <b>2 shots</b>.' },
 };
+const LIKELY = ['vomitar hoje', 'mandar mensagem pro ex hoje', 'casar primeiro', 'ser preso um dia', 'esquecer o nome de alguém daqui', 'virar coach', 'sumir da festa sem avisar', 'ficar com alguém dessa roda',
+  'chorar bêbado hoje', 'dormir primeiro', 'perder o celular hoje', 'ser cancelado na internet', 'ficar rico do nada', 'postar story bêbado hoje', 'ter um perfil fake', 'ligar pra mãe bêbado',
+  'chegar atrasado no próprio casamento', 'comer o lanche dos outros', 'mentir a idade', 'acordar sem lembrar de nada', 'virar meme', 'pagar mico no karaokê', 'se perder voltando pra casa', 'dar PT hoje'];
+const TRUTHS = ['Qual foi o pior beijo da sua vida?', 'Quem dessa roda você pegaria?', 'Qual a maior mentira que você já contou pros seus pais?', 'Stalkeou ex essa semana?',
+  'Qual o print mais vergonhoso do seu celular?', 'Qual a coisa mais idiota que você já fez bêbado?', 'Quem aqui você bloquearia?', 'Já mandou mensagem pra pessoa errada? Conta.',
+  'Qual seu crush famoso mais vergonhoso?', 'Qual a pior desculpa que já deu pra furar um rolê?', 'Já fingiu que tava doente pra não trabalhar?', 'Qual o ex que você mais se arrepende?',
+  'Mostra a última foto da galeria.', 'Quem da roda tem o pior gosto pra gente?', 'Qual o lugar mais estranho que você já dormiu?', 'Lê em voz alta a última mensagem que você mandou.',
+  'Qual a compra mais idiota que você já fez?', 'Já ficou com alguém só por interesse?', 'O que você nunca contaria pra sua mãe?', 'Qual a sua maior red flag?'];
+
+/* ---------- CAOS ---------- */
+const CHAOS = [
+  { id: 'dbl', title: 'VALE DOBRO', text: 'A próxima carta vale o <b>DOBRO</b> de shots.' },
+  { id: 'rev', title: 'A RODA INVERTEU', text: 'Agora a vez anda pro <b>outro lado</b>.' },
+  { id: 'all', title: 'SAÚDE GERAL', text: '<b>Todo mundo</b> bebe 1. Brinda e vira.' },
+  { id: 'hand', title: 'MÃO PRO ALTO', text: 'O <b>último</b> a levantar a mão bebe.' },
+  { id: 'saint', title: 'O SANTO PAGA', text: 'Quem tá com <b>menos shots</b> bebe 2. Chega de moleza.' },
+];
 
 /* ================= ESTADO ================= */
 const KEY = 'sueca-v1';
+const CREDIT = 'feito por @guilherme.smota · beta · não comercializar';
 const fresh = () => ({ players: [], turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, muted: false, hist: [], custom: {} });
 let S;
 try { S = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { S = fresh(); }
@@ -158,7 +179,7 @@ $('#btnNew').onclick = () => {
 };
 function resetGame() {
   S.players.forEach(p => p.shots = 0);
-  Object.assign(S, { turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, hist: [], stats: null, streak: {}, startedAt: null });
+  Object.assign(S, { turn: 0, r8: null, cs: false, nines: [], pets: [], cards: 0, started: false, hist: [], stats: null, streak: {}, startedAt: null, dir: 1, lastChaos: false });
   save();
 }
 
@@ -268,6 +289,7 @@ $('#btnMenu').onclick = () => {
     <button class="btn blue small" data-m="roda">EDITAR RODA</button>
     <button class="btn blue small" data-m="tutorial">COMO JOGAR</button>
     <button class="btn blue small" data-m="regras">REGRAS</button>
+    <div class="row2"><button class="btn small ${opts().jokers ? 'yellow' : 'blue off'}" data-m="jokers">CORINGAS ${opts().jokers ? 'ON' : 'OFF'}</button><button class="btn small ${opts().chaos ? 'yellow' : 'blue off'}" data-m="chaos">CAOS ${opts().chaos ? 'ON' : 'OFF'}</button></div>
     ${needsInstall ? '<button class="btn blue small" data-m="instalar">INSTALAR NO IPHONE</button>' : ''}
     <button class="btn blue small" data-m="placar">PLACAR</button>
     <button class="btn yellow small" data-m="retro">FIM DA NOITE · RETROSPECTIVA</button>
@@ -276,6 +298,7 @@ $('#btnMenu').onclick = () => {
     box.onclick = e => {
       const m = e.target.closest('[data-m]'); if (!m) return; closeSheet(); sfx.tap();
       const v = m.dataset.m;
+      if (v === 'jokers' || v === 'chaos') { opts()[v] = !opts()[v]; save(); toast((v === 'jokers' ? 'CORINGAS ' : 'CAOS ') + (opts()[v] ? 'LIGADO' : 'DESLIGADO')); $('#btnMenu').click(); return; }
       if (v === 'novo') confirmSheet('NOVO JOGO?', 'Zera placar e regras. A roda continua.', 'ZERAR', () => { resetGame(); go('roda'); });
       else if (v === 'home') { prev = []; go('home', false); }
       else go(v);
@@ -316,7 +339,7 @@ $('#cardCount').onclick = () => {
   const h = S.hist || [];
   openSheet(`<div class="sheet-title">ÚLTIMAS CARTAS</div>
     ${h.length ? `<div class="hist">${h.map(x => `
-      <div class="hrow"><span class="mc ${x.red ? 'r' : ''}">${x.r}<small>${x.s}</small></span>
+      <div class="hrow"><span class="mc ${x.red ? 'r' : ''}">${(CARDS[x.r] && CARDS[x.r].glyph) || x.r}<small>${CARDS[x.r] && CARDS[x.r].glyph ? '' : x.s}</small></span>
         <div><b>${esc(card(x.r).title)}</b><small>${esc(x.by)} tirou</small></div></div>`).join('')}</div>`
       : '<div class="sheet-sub">Nenhuma carta ainda.</div>'}
     <button class="btn blue small" data-c>FECHAR</button>`, box => { $('[data-c]', box).onclick = closeSheet; });
@@ -334,6 +357,8 @@ const ZOE = {
   rule: ['VOCÊ MANDA AGORA', 'DITADOR DA RODADA', 'FAZ MALDADE'],
   nine: ['SHHH... GUARDA', 'ESPIÃO ATIVADO', 'NINGUÉM VIU NADA'],
   pet: ['ARRUMOU UMA PUTINHA KKKK', 'CAFETÃO DA NOITE', 'ESCOLHE COM CARINHO'],
+  likely: ['APONTA SEM DÓ', 'AMIZADE ACABA AQUI', 'TODO MUNDO SABE QUEM É'],
+  truth: ['SEM MENTIRA, HEIN', 'CONFESSA LOGO', 'A RODA QUER SABER'],
 };
 const LAUGH = ['self', 'left', 'women', 'men'];
 const zoe = k => { const a = ZOE[k]; return a ? a[rand(a.length)] : ''; };
@@ -349,12 +374,59 @@ $('#deck').onclick = () => {
   if (busy || !S.players.length) return; busy = true;
   ac(); sfx.swoosh(); buzz(20); keepAwake();
   snap();
-  const rank = RANKS[rand(13)], suit = SUITS[rand(4)];
+  const o = opts();
+  const joker = o.jokers && rand(8) === 0;
+  const rank = joker ? (rand(2) ? '★1' : '★2') : RANKS[rand(13)];
+  const suit = joker ? { s: '★', red: false } : SUITS[rand(4)];
   S.cards++; bumpStat(stats().ranks, rank);
   S.hist = [{ r: rank, s: suit.s, red: suit.red, by: dname(cur().id) }, ...(S.hist || [])].slice(0, 30);
+  const chaos = o.chaos && !S.lastChaos && rand(12) === 0;
+  S.lastChaos = chaos;
   save();
-  showCard(rank, suit, cur().id);
+  if (chaos) showChaos(CHAOS[rand(CHAOS.length)], cur().id, () => showCard(rank, suit, cur().id));
+  else showCard(rank, suit, cur().id);
 };
+function opts() { S.opts = Object.assign({ jokers: true, chaos: true }, S.opts || {}); return S.opts; }
+let turnDouble = false;
+
+function showChaos(ev, drawer, cont) {
+  const L = $('#cardLayer');
+  L.innerHTML = `
+    <div class="chaos">
+      <div class="ch-warn">⚠ EVENTO DE CAOS ⚠</div>
+      <div class="ch-title">${ev.title}</div>
+      <div class="ch-text">${ev.text}</div>
+    </div>
+    <div class="actions" id="acts"></div>`;
+  L.classList.add('open', 'caos');
+  sfx.bad(); setTimeout(() => sfx.reveal(), 200); buzz([60, 40, 60, 40, 200]); shake();
+  setTimeout(() => { burst(innerWidth / 2, innerHeight * .35, 60, 12); shake(); }, 300);
+  const A = $('#acts', L);
+  const go2 = () => { L.classList.remove('caos'); cont(); };
+  const drinks = pre => {
+    let sel = { ...pre };
+    const draw = () => {
+      const { total } = chain(sel);
+      const ids = Object.keys(total).filter(id => total[id] > 0 && P(id));
+      A.innerHTML = `
+        <button class="who-bar" id="adj"><span class="wb-l">BEBE</span><span class="wb-n">${ids.length ? esc(ids.map(id => dname(id) + (total[id] > 1 ? ' ×' + total[id] : '')).join(', ')) : 'Toca em AJUSTAR'}</span><span class="wb-e">AJUSTAR</span></button>
+        <button class="btn yellow shine" id="ok">${ids.length ? 'BEBERAM, BORA ▸' : 'SEGUE ▸'}</button>`;
+      $('#adj', A).onclick = () => {
+        sfx.tap();
+        openSheet(`<div class="sheet-title">QUEM BEBE?</div><div id="sdp"></div>`, box => {
+          drinkPanel($('#sdp', box), { preset: sel, label: 'OK ▸', okAlways: true, onCancel: closeSheet, onConfirm: (t, base) => { sel = base; closeSheet(); draw(); } });
+        });
+      };
+      $('#ok', A).onclick = () => { const t = chain(sel).total; go2(); giveShots(t); };
+    };
+    draw();
+  };
+  if (ev.id === 'dbl') { turnDouble = true; A.innerHTML = `<button class="btn yellow shine" id="ok">VER A CARTA ▸</button>`; $('#ok', A).onclick = go2; }
+  else if (ev.id === 'rev') { S.dir = -(S.dir || 1); save(); A.innerHTML = `<button class="btn yellow shine" id="ok">VER A CARTA ▸</button>`; $('#ok', A).onclick = go2; }
+  else if (ev.id === 'all') { const pre = {}; S.players.forEach(p => pre[p.id] = 1); drinks(pre); }
+  else if (ev.id === 'hand') drinks({});
+  else if (ev.id === 'saint') { const low = [...S.players].sort((a, b) => a.shots - b.shots)[0]; drinks(low ? { [low.id]: 2 } : {}); }
+}
 
 function cardWidth() {
   const h = innerHeight - 260;
@@ -371,7 +443,9 @@ function sheetInput({ title, sub = '', html, okLabel, onOk }) {
 }
 
 function showCard(rank, suit, drawer) {
-  const C = card(rank), L = $('#cardLayer');
+  const C = { ...card(rank) }, L = $('#cardLayer');
+  if (C.kind === 'likely') C.text = `Quem aqui é mais provável de <b>${esc(LIKELY[rand(LIKELY.length)])}</b>?`;
+  if (C.kind === 'truth') C.text = `<b>${esc(dname(drawer))}</b>: ${esc(TRUTHS[rand(TRUTHS.length)])}`;
   const cw = cardWidth();
   const col = suit.red ? 'red-s' : '';
   const z = zoe(C.kind), lol = LAUGH.includes(C.kind);
@@ -380,9 +454,10 @@ function showCard(rank, suit, drawer) {
     <div class="flip" style="--cw:${cw}px">
       <div class="flipper">
         <div class="card face">
-          <div class="corner tl ${col}">${rank}<br>${suit.s}</div>
-          <div class="corner br ${col}">${rank}<br>${suit.s}</div>
-          <div class="big ${col}">${rank}</div>
+          <div class="corner tl ${col}">${C.glyph ? '★' : rank + '<br>' + suit.s}</div>
+          <div class="corner br ${col}">${C.glyph ? '★' : rank + '<br>' + suit.s}</div>
+          <div class="big ${col} ${C.joker ? 'jk' : ''}">${C.glyph || rank}</div>
+          ${C.joker ? '<div class="jtag">CORINGA</div>' : ''}
           <div class="band ${C.band || ''}">${esc(C.title)}</div>
           <div class="txt">${C.text}</div>
           ${C.note ? `<div class="note">${C.note}</div>` : ''}
@@ -390,6 +465,7 @@ function showCard(rank, suit, drawer) {
         <div class="back"></div>
       </div>
       ${z ? `<div class="stamp ${lol ? 'lol' : ''}">${esc(z)}</div>` : ''}
+      ${turnDouble ? '<div class="dbl">x2 DOBRO</div>' : ''}
     </div>
     <div class="actions" id="acts"></div>`;
   L.classList.add('open');
@@ -493,13 +569,26 @@ function showCard(rank, suit, drawer) {
         };
       };
       break;
+    case 'likely':
+      A.innerHTML = `<div class="row2"><button class="btn red small" id="err">QUEM FOI?</button><button class="btn yellow small" id="nx">PRÓXIMA ▸</button></div>`;
+      $('#nx', A).onclick = () => { sfx.tap(); next(); };
+      $('#err', A).onclick = () => { sfx.tap(); drinkSheet({ title: 'O MAIS APONTADO', label: 'BEBEU ▸', onTurn: t => endTurn(t) }); };
+      break;
+    case 'truth':
+      A.innerHTML = `<div class="row2"><button class="btn red small" id="sh">PREFERIU 2 SHOTS</button><button class="btn yellow small" id="nx">RESPONDEU ▸</button></div>`;
+      $('#nx', A).onclick = () => { sfx.tap(); next(); };
+      $('#sh', A).onclick = () => { sfx.laugh(); endTurn(chain({ [drawer]: 2 }).total); };
+      break;
   }
 }
 
 function endTurn(total, rulePop) {
   const L = $('#cardLayer');
   L.classList.remove('open'); L.innerHTML = '';
-  S.turn = (S.turn + 1) % S.players.length;
+  if (turnDouble && total && typeof total === 'object') { total = { ...total }; for (const k in total) total[k] *= 2; }
+  turnDouble = false;
+  const n0 = S.players.length;
+  S.turn = (S.turn + (S.dir || 1) + n0) % n0;
   const hits = streakTurn(total && typeof total === 'object' ? total : null);
   save(); render.mesa(); busy = false;
   if (total && typeof total === 'object') {
@@ -614,7 +703,9 @@ render.regras = () => {
     return `<div class="rg"><div class="mc ${i % 2 ? '' : 'r'}">${r}</div>
       <div style="flex:1"><h3>${esc(C.title)}${C.edited ? ' <span class="tag">editada</span>' : ''}</h3><p>${plain(C.text)}</p>${C.note ? `<small>${C.note}</small>` : ''}</div>
       <button class="edit" data-edit="${r}" aria-label="Editar">✎</button></div>`;
-  }).join('') + '<p class="hint" style="margin-top:6px">Toca no ✎ pra mudar a regra do jeito que vocês jogam.</p><div class="credit">feito por @guilherme.smota</div>';
+  }).join('') + `<h4 class="rsec">CORINGAS <small>~1 em 8 cartas</small></h4>` + ['★1', '★2'].map(r => `<div class="rg"><div class="mc">★</div><div style="flex:1"><h3>${CARDS[r].title}</h3><p>${r === '★1' ? 'Uma pergunta tipo "quem é mais provável de vomitar hoje?". Conta até 3, todo mundo aponta. O mais apontado bebe.' : 'Uma pergunta pra quem tirou. Responde a verdade ou toma 2 shots.'}</p></div></div>`).join('')
+    + `<h4 class="rsec">EVENTOS DE CAOS <small>~1 em 12 cartas</small></h4>` + CHAOS.map(e => `<div class="rg"><div class="mc r">!</div><div style="flex:1"><h3>${e.title}</h3><p>${plain(e.text)}</p></div></div>`).join('')
+    + `<p class="hint" style="margin-top:6px">Liga e desliga coringas e caos no menu ≡ da mesa. Toca no ✎ pra mudar a regra do jeito que vocês jogam.</p><div class="credit">${CREDIT}</div>`;
 };
 $('#regrasList').addEventListener('click', e => {
   const b = e.target.closest('[data-edit]'); if (!b) return; sfx.tap();
@@ -655,6 +746,7 @@ async function sharePlacar() {
   };
   const fit = (t, max, s, f = 'Bungee', w = '') => { g.font = `${w} ${s}px ${f}, sans-serif`; while (g.measureText(t).width > max && t.length > 2) t = t.slice(0, -1); return t; };
   g.save(); g.translate(W / 2, 200); g.rotate(-.05);
+  T('BORA', 0, -150, { s: 64, col: '#0a0f2e', al: 'center' }); T('BORA', 0, -156, { s: 64, col: '#fff5dc', al: 'center' });
   T('SUECA', 0, 24, { s: 170, col: '#0a0f2e', al: 'center' });
   T('SUECA', 0, 12, { s: 170, col: '#ff3a3a', al: 'center' });
   T('SUECA', 0, 0, { s: 170, col: '#ffcc2e', al: 'center' });
@@ -676,13 +768,13 @@ async function sharePlacar() {
     g.fillStyle = '#ffcc2e'; g.fillRect(540, y + 32, 330 * p.shots / max, 20);
     T(String(p.shots), W - 120, y + 58, { s: 40, col: '#ffcc2e', al: 'right' });
   });
-  T('feito por @guilherme.smota', W / 2, H - 70, { f: 'Rubik', w: '700', s: 30, col: '#7fb2ff', al: 'center' });
+  T(CREDIT, W / 2, H - 60, { f: 'Rubik', w: '500', s: 22, col: 'rgba(127,178,255,.5)', al: 'center' });
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-  const file = new File([blob], 'sueca-placar.png', { type: 'image/png' });
+  const file = new File([blob], 'bora-sueca-placar.png', { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Placar Sueca' }); } catch (e) {}
+    try { await navigator.share({ files: [file], title: 'Placar Bora Sueca' }); } catch (e) {}
   } else {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'sueca-placar.png'; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'bora-sueca-placar.png'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 }
@@ -744,7 +836,7 @@ function retroData() {
   const c = topOf(st.combo, alive);
   if (c && c[1] >= 2) out.push({ k: 'COMBO MAIS BRUTAL', big: dname(c[0]), num: 'x' + c[1], unit: 'seguidas', cap: 'O baralho tinha algo pessoal contra.' });
   const r = topOf(st.ranks);
-  if (r) out.push({ k: 'CARTA DA NOITE', big: (CARDS[r[0]] ? card(r[0]).title : r[0]), num: r[0], unit: `saiu ${r[1]}x`, cap: 'A mais tirada da rodada.' });
+  if (r) out.push({ k: 'CARTA DA NOITE', big: (CARDS[r[0]] ? card(r[0]).title : r[0]), num: (CARDS[r[0]] && CARDS[r[0]].glyph) || r[0], unit: `saiu ${r[1]}x`, cap: 'A mais tirada da rodada.' });
   const pt = topOf(st.pet, alive);
   if (pt) out.push({ k: 'PUTINHA OFICIAL', big: dname(pt[0]), num: pt[1], unit: pt[1] > 1 ? 'vezes' : 'vez', cap: 'Todo mundo quis. Ninguém respeitou.' });
   const low = [...ps].sort((a, b) => a.shots - b.shots)[0];
@@ -769,7 +861,7 @@ function rShow() {
       <div class="rfinal">${ps.map((p, i) => `<div class="rf ${i === 0 ? 'top' : ''}"><span>${i === 0 ? '♛' : i + 1}</span><b>${esc(dname(p.id))}</b><em>${p.shots}</em></div>`).join('')}</div>
       <button class="btn yellow shine" id="rshare">POSTAR NOS STORIES</button>
       <button class="btn blue small" id="rdone">FECHAR</button>
-      <div class="credit">feito por @guilherme.smota</div>`;
+      <div class="credit">${CREDIT}</div>`;
     $('#rshare').onclick = shareStory;
     $('#rdone').onclick = () => { sfx.tap(); back(); };
     box.classList.add('final');
@@ -805,6 +897,7 @@ async function shareStory() {
     g.lineWidth = 6; g.strokeStyle = '#0a0f2e'; g.stroke();
   };
   g.save(); g.translate(W / 2, 260); g.rotate(-.05);
+  T('BORA', 0, -164, { s: 70, col: '#0a0f2e' }); T('BORA', 0, -170, { s: 70, col: '#fff5dc' });
   T('SUECA', 0, 24, { s: 190, col: '#0a0f2e' }); T('SUECA', 0, 12, { s: 190, col: '#ff3a3a' }); T('SUECA', 0, 0, { s: 190, col: '#ffcc2e' });
   g.restore();
   T('RETROSPECTIVA · ' + new Date().toLocaleDateString('pt-BR'), W / 2, 370, { s: 38, col: '#7fb2ff' });
@@ -818,13 +911,13 @@ async function shareStory() {
     T(s.unit, W - 120, y + 134, { f: 'Rubik', w: '700', s: 24, col: '#fff5dc', al: 'right' });
     y += 178;
   });
-  T('feito por @guilherme.smota', W / 2, H - 90, { f: 'Rubik', w: '700', s: 32, col: '#7fb2ff' });
+  T(CREDIT, W / 2, H - 70, { f: 'Rubik', w: '500', s: 24, col: 'rgba(127,178,255,.5)' });
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-  const file = new File([blob], 'sueca-retrospectiva.png', { type: 'image/png' });
+  const file = new File([blob], 'bora-sueca-retrospectiva.png', { type: 'image/png' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: 'Retrospectiva Sueca' }); } catch (e) {}
+    try { await navigator.share({ files: [file], title: 'Retrospectiva Bora Sueca' }); } catch (e) {}
   } else {
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'sueca-retrospectiva.png'; a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'bora-sueca-retrospectiva.png'; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
 }
@@ -866,7 +959,7 @@ $('#btnShareRules').onclick = async () => {
   const n = Object.keys(S.custom || {}).length;
   if (!n) { toast('Edita alguma carta no ✎ primeiro'); return; }
   const url = rulesLink();
-  if (navigator.share) { try { await navigator.share({ title: 'Regras da casa · Sueca', text: 'Nossas regras da Sueca. Abre e toca em USAR:', url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  if (navigator.share) { try { await navigator.share({ title: 'Regras da casa · Bora Sueca', text: 'Nossas regras do Bora Sueca. Abre e toca em USAR:', url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(url); toast('LINK COPIADO'); } catch (e) { toast('Não deu pra copiar'); }
 };
 $('#btnImportRules').onclick = () => {

@@ -1,4 +1,4 @@
-# Sueca — Plano
+# Bora Sueca — Plano
 
 ## O que é
 App de celular (PWA) pra jogar a Sueca alcoólica com a galera. Abre no navegador, "Adicionar à Tela de Início" e vira ícone de app. Funciona sem internet depois de aberto 1 vez.
