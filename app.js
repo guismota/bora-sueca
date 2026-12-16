@@ -1647,6 +1647,16 @@ function toast(msg) {
 
 /* ---------- INÍCIO ---------- */
 go(needsInstall ? 'instalar' : 'home', false);
+// some com a tela de carregamento quando as fontes chegam (no máximo 1,5 s)
+(() => {
+  const sp = document.getElementById('splash'); if (!sp) return;
+  const t0 = performance.now();
+  const hide = () => { setTimeout(() => { sp.classList.add('hide'); setTimeout(() => sp.remove(), 400); }, Math.max(0, 350 - (performance.now() - t0))); };
+  // espera a fonte do app (Bungee) carregar de verdade, pra não piscar letra trocada
+  const ready = () => { try { return [...document.fonts].some(f => f.family.replace(/["']/g, '') === 'Bungee' && f.status === 'loaded'); } catch (e) { return true; } };
+  const poll = setInterval(() => { if (ready() || performance.now() - t0 > 1500) { clearInterval(poll); hide(); } }, 50);
+  try { document.fonts.load('20px Bungee'); } catch (e) {}
+})();
 checkRulesLink();
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

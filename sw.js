@@ -1,7 +1,7 @@
 // Offline: guarda o app e as fontes no celular.
-const V = 'bora-sueca-v17';
+const V = 'bora-sueca-v18';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/mark.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
